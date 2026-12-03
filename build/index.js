@@ -4275,8 +4275,8 @@ var require_fast_uri = __commonJS({
       } catch {
         return void 0;
       }
-      const { normalized: normalized2, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme } = normalizeStringWithStatus(value, opts);
-      return malformedAuthorityOrPort || malformedPercentEncoding || malformedSchemeSpecific || malformedHost || malformedScheme ? void 0 : normalized2;
+      const { normalized: normalized3, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme } = normalizeStringWithStatus(value, opts);
+      return malformedAuthorityOrPort || malformedPercentEncoding || malformedSchemeSpecific || malformedHost || malformedScheme ? void 0 : normalized3;
     }
     var fastUri = {
       SCHEMES,
@@ -43619,9 +43619,9 @@ var require_connection_deadline = __commonJS({
         if (err.code !== "ETIMEDOUT" && !/timed out/i.test(err.message || "")) {
           return err;
         }
-        let normalized2 = this.error();
-        normalized2._err = err;
-        return normalized2;
+        let normalized3 = this.error();
+        normalized3._err = err;
+        return normalized3;
       }
       /**
        * Throws before a phase is started if the budget is already used up, so no work is begun
@@ -44295,7 +44295,7 @@ var require_tools2 = __commonJS({
     var libmime = require_libmime();
     var { resolveCharset } = require_charsets2();
     var { compiler } = require_imap_handler();
-    var { createHash: createHash2 } = __require("crypto");
+    var { createHash: createHash3 } = __require("crypto");
     var { JPDecoder } = require_jp_decoder();
     var iconv = require_lib();
     var FLAG_COLORS = ["red", "orange", "yellow", "green", "blue", "purple", "grey"];
@@ -44925,7 +44925,7 @@ var require_tools2 = __commonJS({
             } catch {
             }
           }
-          map3.id = map3.emailId || createHash2("md5").update([path3, mailbox.uidValidity?.toString() || "", map3.uid.toString()].join(":")).digest("hex");
+          map3.id = map3.emailId || createHash3("md5").update([path3, mailbox.uidValidity?.toString() || "", map3.uid.toString()].join(":")).digest("hex");
         }
         if (map3.flags) {
           let flagColor = tools.getFlagColor(map3.flags);
@@ -52673,7 +52673,903 @@ var require_imap_flow = __commonJS({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/punycode/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/addressparser/index.js
+function _domainAt(address) {
+  const literal2 = address.charAt(address.length - 1) === "]" ? DOMAIN_LITERAL_TAIL.exec(address) : null;
+  return literal2 ? address.length - literal2[1].length - 1 : address.lastIndexOf("@");
+}
+function _quoteLocalPart(address) {
+  const lastAt = _domainAt(address);
+  if (lastAt < 0) {
+    return address;
+  }
+  const user = address.substr(0, lastAt);
+  if (/^[^\s"(),:;<>@[\\\]]+$/.test(user) || /^"(?:[^"\\]|\\[\s\S])*"$/.test(user)) {
+    return address;
+  }
+  return '"' + user.replace(/["\\]/g, "\\$&") + '"@' + address.substr(lastAt + 1);
+}
+function _isAddrSpec(value) {
+  return ADDR_SPEC.test(value) || LITERAL_ADDR_SPEC.test(value);
+}
+function _isSpaceCode(code) {
+  return code === 32 || code >= 9 && code <= 13 || code === 160 || code === 5760 || code >= 8192 && code <= 8202 || code === 8232 || code === 8233 || code === 8239 || code === 8287 || code === 12288 || code === 65279;
+}
+function _isFoldingSpaceCode(code) {
+  return code === 32 || code === 9 || code === 13 || code === 10;
+}
+function _isFoldingGap(str2, from, to) {
+  for (let i = from; i < to; i++) {
+    if (!_isFoldingSpaceCode(str2.charCodeAt(i))) {
+      return false;
+    }
+  }
+  return true;
+}
+function _isDroppedCode(code) {
+  return code < 32 || code === 127 || _isSpaceCode(code);
+}
+function _isWordCode(code) {
+  return code >= 48 && code <= 57 || code >= 65 && code <= 90 || code >= 97 && code <= 122 || code === 95;
+}
+function _isBoundary(text, at) {
+  return _isWordCode(text.charCodeAt(at - 1)) !== _isWordCode(text.charCodeAt(at));
+}
+function _indexOfAt(text, from, to) {
+  for (let i = from; i < to; i++) {
+    if (text.charCodeAt(i) === 64) {
+      return i;
+    }
+  }
+  return -1;
+}
+function _joinAtSpacing(value, at) {
+  if (at < 0) {
+    return value;
+  }
+  let start = at;
+  while (start > 0 && _isSpaceCode(value.charCodeAt(start - 1))) {
+    start--;
+  }
+  let end = at + 1;
+  while (end < value.length && _isSpaceCode(value.charCodeAt(end))) {
+    end++;
+  }
+  const joined = start === at && end === at + 1 ? value : value.slice(0, start) + "@" + value.slice(end);
+  return _joinDomainDotSpacing(joined, start);
+}
+function _isAtextCode(code) {
+  return code < 128 ? ASCII_ATEXT[code] === 1 : !_isSpaceCode(code);
+}
+function _joinDomainDotSpacing(value, at) {
+  const len = value.length;
+  let pos = at + 1;
+  let spaced = false;
+  for (; ; ) {
+    const labelStart = pos;
+    while (pos < len && _isAtextCode(value.charCodeAt(pos))) {
+      pos++;
+    }
+    if (pos === labelStart) {
+      break;
+    }
+    let next = pos;
+    while (next < len && _isFoldingSpaceCode(value.charCodeAt(next))) {
+      next++;
+    }
+    if (value.charCodeAt(next) !== 46) {
+      break;
+    }
+    next++;
+    while (next < len && _isFoldingSpaceCode(value.charCodeAt(next))) {
+      next++;
+    }
+    if (next >= len || !_isAtextCode(value.charCodeAt(next))) {
+      break;
+    }
+    spaced = spaced || next !== pos + 1;
+    pos = next;
+  }
+  if (!spaced) {
+    return value;
+  }
+  let domain2 = "";
+  for (let k = at + 1; k < pos; k++) {
+    if (!_isFoldingSpaceCode(value.charCodeAt(k))) {
+      domain2 += value.charAt(k);
+    }
+  }
+  return value.slice(0, at + 1) + domain2 + value.slice(pos);
+}
+function _collapseAtSpacing(value) {
+  const quoted = LEADING_QUOTED_STRING.exec(value);
+  if (quoted) {
+    let at2 = quoted[0].length;
+    while (at2 < value.length && _isSpaceCode(value.charCodeAt(at2))) {
+      at2++;
+    }
+    if (value.charAt(at2) === "@" && value.indexOf("@", at2 + 1) < 0) {
+      return _joinAtSpacing(value, at2);
+    }
+  }
+  const at = value.indexOf("@");
+  if (at < 0 || value.indexOf("@", at + 1) >= 0 || value.lastIndexOf('"') > at) {
+    return value;
+  }
+  return _joinAtSpacing(value, at);
+}
+function _looseAddressStart(text) {
+  const len = text.length;
+  let pos = 0;
+  while (pos < len) {
+    while (pos < len && _isSpaceCode(text.charCodeAt(pos))) {
+      pos++;
+    }
+    if (pos >= len) {
+      break;
+    }
+    const runStart = pos;
+    let runEnd = pos;
+    while (runEnd < len && !_isSpaceCode(text.charCodeAt(runEnd))) {
+      runEnd++;
+    }
+    let at = _indexOfAt(text, runStart, runEnd);
+    if (at >= 0) {
+      let lastBoundary = -1;
+      for (let k = runEnd; k > runStart; k--) {
+        if (_isBoundary(text, k)) {
+          lastBoundary = k;
+          break;
+        }
+      }
+      let atomStart = runStart;
+      while (lastBoundary >= 0 && at >= 0) {
+        if (at > atomStart && runEnd > at + 1 && lastBoundary > at + 1) {
+          for (let start = atomStart; start < at; start++) {
+            if (_isBoundary(text, start)) {
+              if (start > runStart) {
+                return start;
+              }
+              let padded = runStart;
+              while (padded > 0 && _isSpaceCode(text.charCodeAt(padded - 1))) {
+                padded--;
+              }
+              return padded;
+            }
+          }
+        }
+        atomStart = at + 1;
+        at = _indexOfAt(text, atomStart, runEnd);
+      }
+    }
+    pos = runEnd;
+  }
+  return -1;
+}
+function _recoverAddrSpec(data) {
+  data.address = _collapseAtSpacing(data.address);
+  if (!HAS_WHITESPACE.test(data.address)) {
+    return;
+  }
+  let address;
+  let rest;
+  const quoted = data.address.match(QUOTED_LOCAL_ADDR);
+  if (quoted) {
+    if (!quoted[2]) {
+      return;
+    }
+    address = quoted[1];
+    rest = [quoted[2]];
+  } else {
+    if (data.address.indexOf('"') >= 0) {
+      return;
+    }
+    const parts = data.address.split(/\s+/);
+    let addrIndex = parts.findIndex(_isAddrSpec);
+    if (addrIndex < 0) {
+      addrIndex = parts.findIndex((part) => LOOSE_ADDR_SPEC.test(part));
+    }
+    if (addrIndex < 0) {
+      return;
+    }
+    address = parts.splice(addrIndex, 1)[0];
+    rest = parts;
+  }
+  data.address = address;
+  data.text = [data.text].concat(rest).filter((part) => part).join(" ");
+}
+function _stripAddressComments(address) {
+  const comments = [];
+  let result = "";
+  let comment = "";
+  let depth = 0;
+  let closer = "";
+  let lastChar = "";
+  let pendingSpace = false;
+  let firstChar = "";
+  let quoteSeen = false;
+  let routeEnd = -1;
+  for (let i = 0, len = address.length; i < len; i++) {
+    const chr = address.charAt(i);
+    if (depth) {
+      if (chr === "\\" && i < len - 1) {
+        comment += address.charAt(++i);
+      } else if (chr === "(") {
+        depth++;
+        comment += chr;
+      } else if (chr === ")" && !--depth) {
+        comments.push(comment.trim());
+        comment = "";
+        pendingSpace = lastChar !== "@";
+      } else {
+        comment += chr;
+      }
+      continue;
+    }
+    if (pendingSpace && chr !== "(") {
+      pendingSpace = false;
+      if (chr !== "@" && chr !== "<" && !_isSpaceCode(address.charCodeAt(i))) {
+        result += " ";
+        lastChar = " ";
+      }
+    }
+    if (closer) {
+      if (chr === "\\" && closer === '"' && i < len - 1) {
+        result += chr + address.charAt(++i);
+        lastChar = address.charAt(i);
+        continue;
+      }
+      if (chr === closer) {
+        closer = "";
+      }
+    } else if (chr === '"') {
+      closer = '"';
+      quoteSeen = true;
+    } else if (chr === ":" && routeEnd < 0 && firstChar === "@" && !quoteSeen) {
+      routeEnd = result.length + 1;
+    } else if (chr === "[") {
+      closer = "]";
+    } else if (chr === "(") {
+      depth = 1;
+      continue;
+    } else if (chr === "<") {
+      result = "";
+      lastChar = "";
+      comments.length = 0;
+      firstChar = "";
+      quoteSeen = false;
+      routeEnd = -1;
+      continue;
+    }
+    result += chr;
+    lastChar = chr;
+    if (!firstChar && !_isSpaceCode(address.charCodeAt(i))) {
+      firstChar = chr;
+    }
+  }
+  if (routeEnd >= 0 && result.indexOf("@", routeEnd) >= 0) {
+    result = result.slice(routeEnd);
+  }
+  if (depth) {
+    comments.push(comment.trim());
+  }
+  return { address: result.trim(), comments: comments.filter((text) => text) };
+}
+function _collectAddressParts(tokens, from, to) {
+  let state = "text";
+  const data = {
+    address: [],
+    comment: [],
+    text: [],
+    textWasQuoted: [],
+    quotedLocalAt: []
+  };
+  let insideQuotes = false;
+  let lastTextPureQuoted = false;
+  let lastTextHasAt = false;
+  let lastTextOpen = false;
+  let gapFrom = 0;
+  let gapsFolding = true;
+  const lastChars = { address: "", comment: "", text: "" };
+  for (let i = from; i < to; i++) {
+    const value = tokens.value(i);
+    const prevOperator = i > from ? tokens.operatorAt(i - 1) : "";
+    const prevNoBreak = i > from && tokens.noBreak(i - 1);
+    if (tokens.isOperator(i)) {
+      switch (value) {
+        case "<":
+          state = "address";
+          insideQuotes = false;
+          lastTextOpen = false;
+          break;
+        case "(":
+          state = "comment";
+          insideQuotes = false;
+          gapsFolding = gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
+          break;
+        case '"':
+          insideQuotes = !insideQuotes;
+          state = "text";
+          lastTextOpen = false;
+          break;
+        default:
+          state = "text";
+          insideQuotes = false;
+          if (value !== ")") {
+            lastTextOpen = false;
+          } else {
+            gapFrom = tokens.contentEnd(i);
+          }
+          break;
+      }
+    } else {
+      const opensAfterEmptyQuotedString = prevOperator === '"' && prevNoBreak && i > from + 1 && tokens.operatorAt(i - 2) === '"';
+      const parts = data[state];
+      const secondAt = lastTextHasAt && prevOperator === ")" && value.indexOf("@") >= 0;
+      const joinsDomain = !secondAt && lastTextOpen && lastTextHasAt && prevOperator === ")" && (lastChars.text === "." || value.charAt(0) === ".") && gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
+      const joins = joinsDomain || !secondAt && prevNoBreak && parts.length > 0 && (prevOperator !== ")" || lastChars[state] === "@" || value.charAt(0) === "@");
+      if (joins) {
+        const last = data[state].length - 1;
+        if (state === "text" && !insideQuotes) {
+          if (lastTextPureQuoted && value.charAt(0) === "@") {
+            data.quotedLocalAt[last] = data.text[last].length;
+          }
+          lastTextPureQuoted = false;
+        }
+        data[state][last] += value;
+        lastChars[state] = value.charAt(value.length - 1);
+        if (state === "text" && insideQuotes) {
+          data.textWasQuoted[last] = true;
+        }
+      } else {
+        data[state].push(value);
+        lastChars[state] = value.charAt(value.length - 1);
+        if (state === "text") {
+          data.textWasQuoted.push(insideQuotes || opensAfterEmptyQuotedString);
+          data.quotedLocalAt.push(opensAfterEmptyQuotedString && value.charAt(0) === "@" ? 0 : -1);
+          lastTextPureQuoted = insideQuotes;
+        }
+      }
+      if (state === "text") {
+        lastTextHasAt = joins && lastTextHasAt || !insideQuotes && value.indexOf("@") >= 0;
+        lastTextOpen = true;
+        gapFrom = tokens.contentEnd(i);
+        gapsFolding = true;
+      }
+    }
+  }
+  let textFromComment = false;
+  if (!data.text.length && data.comment.length) {
+    data.text = data.comment;
+    data.comment = [];
+    textFromComment = true;
+  }
+  return { data, textFromComment };
+}
+function _groupName(tokens, from, to) {
+  return _collectAddressParts(tokens, from, to).data.text.join(" ");
+}
+function _handleAddress(tokens, from, to) {
+  const collected = _collectAddressParts(tokens, from, to);
+  const data = collected.data;
+  let textFromComment = collected.textFromComment;
+  const addressComments = [];
+  const addressParts = [];
+  for (const part of data.address) {
+    const stripped = _stripAddressComments(part);
+    for (const comment of stripped.comments) {
+      addressComments.push(comment);
+    }
+    if (stripped.address) {
+      addressParts.push(stripped.address);
+    }
+  }
+  data.address = addressParts;
+  if (!data.address.length && data.text.length && !textFromComment) {
+    const candidates = data.text.map((part) => _collapseAtSpacing(part));
+    for (let i = 0; i < data.text.length; i++) {
+      const local = data.quotedLocalAt[i];
+      const quotedLocal = data.textWasQuoted[i] && local >= 0 && QUOTED_LOCAL_DOMAIN.test(data.text[i].slice(local)) ? _quoteLocalPart(data.text[i]) : "";
+      if (quotedLocal || !data.textWasQuoted[i] && _isAddrSpec(candidates[i])) {
+        data.address = [quotedLocal || candidates[i]];
+        data.text.splice(i, 1);
+        data.textWasQuoted.splice(i, 1);
+        data.quotedLocalAt.splice(i, 1);
+        break;
+      }
+    }
+    if (!data.address.length) {
+      let extracted = false;
+      for (let i = 0; i < data.text.length; i++) {
+        if (!data.textWasQuoted[i]) {
+          const part = candidates[i];
+          let remainder = data.text[i];
+          const at = _looseAddressStart(part);
+          if (at >= 0) {
+            LOOSE_TEXT_ADDR.lastIndex = at;
+            const match = LOOSE_TEXT_ADDR.exec(part);
+            if (match) {
+              data.address = [match[0].trim()];
+              extracted = true;
+              remainder = part.slice(0, at) + " " + part.slice(at + match[0].length);
+            }
+          }
+          data.text[i] = remainder.trim();
+          if (extracted) {
+            break;
+          }
+        }
+      }
+    }
+  }
+  if (!data.text.length && data.comment.length) {
+    data.text = data.comment;
+    data.comment = [];
+  }
+  if (data.address.length > 1) {
+    data.text = data.text.concat(data.address.splice(1));
+  }
+  const addressFromQuotedText = !data.address.length && data.textWasQuoted.some((wasQuoted) => wasQuoted);
+  data.text = data.text.join(" ");
+  data.address = data.address.join(" ");
+  if (addressFromQuotedText && data.text.indexOf("@") >= 0) {
+    data.address = _quoteLocalPart(_joinAtSpacing(data.text, _domainAt(data.text)));
+    data.text = "";
+  }
+  _recoverAddrSpec(data);
+  if (!data.text && addressComments.length) {
+    data.text = addressComments.join(" ");
+    textFromComment = true;
+  }
+  const address = {
+    address: data.address || (textFromComment ? "" : data.text) || "",
+    name: data.text || data.address || ""
+  };
+  if (address.address === address.name) {
+    if (/@/.test(address.address || "")) {
+      address.name = "";
+    } else {
+      address.address = "";
+    }
+  }
+  return address;
+}
+function _mergeNameFragments(list) {
+  const merged = [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const current = list[i];
+    const next = merged.length ? merged[merged.length - 1] : null;
+    if (next && current.address === "" && current.name && !current.group && next.address && next.name) {
+      next.name = current.name + ", " + next.name;
+    } else {
+      merged.push(current);
+    }
+  }
+  return merged.reverse();
+}
+function _parseAddressList(str2) {
+  const tokens = new Tokenizer(str2).tokenize();
+  const parsedAddresses = [];
+  let group = null;
+  let members2 = [];
+  let from = 0;
+  for (let i = 0, len = tokens.length; i <= len; i++) {
+    const operator = i < len ? tokens.operatorAt(i) : "";
+    if (i < len && operator !== "," && operator !== ";" && operator !== ":") {
+      continue;
+    }
+    if (operator === ":") {
+      if (!group) {
+        group = { name: _groupName(tokens, from, i), group: [] };
+        members2 = [];
+      }
+      from = i + 1;
+      continue;
+    }
+    if (i > from) {
+      const address = _handleAddress(tokens, from, i);
+      if (group) {
+        members2.push(address);
+      } else {
+        parsedAddresses.push(address);
+      }
+    }
+    from = i + 1;
+    if (group && (operator === ";" || i === len)) {
+      group.group = _mergeNameFragments(members2);
+      parsedAddresses.push(group);
+      group = null;
+    }
+  }
+  return _mergeNameFragments(parsedAddresses);
+}
+function addressparser(str2, options) {
+  const parsedAddresses = _parseAddressList(str2);
+  if (options?.flatten) {
+    const flatAddresses = [];
+    const walkAddressList = (list) => {
+      list.forEach((entry) => {
+        if (entry.group) {
+          return walkAddressList(entry.group);
+        }
+        flatAddresses.push(entry);
+      });
+    };
+    walkAddressList(parsedAddresses);
+    return flatAddresses;
+  }
+  return parsedAddresses;
+}
+var TOKEN_OPERATOR, TOKEN_NO_BREAK, TOKEN_DIRTY, TOKEN_ESCAPES, TOKEN_STARTS_ESCAPED, TokenList, DOMAIN_LITERAL_TAIL, HAS_WHITESPACE, QUOTED_LOCAL_ADDR, ADDR_SPEC, LITERAL_ADDR_SPEC, QUOTED_LOCAL_DOMAIN, LOOSE_ADDR_SPEC, LOOSE_TEXT_ADDR, LEADING_QUOTED_STRING, ASCII_ATEXT, Tokenizer, addressparser_default;
+var init_addressparser = __esm({
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/addressparser/index.js"() {
+    TOKEN_OPERATOR = 1;
+    TOKEN_NO_BREAK = 2;
+    TOKEN_DIRTY = 4;
+    TOKEN_ESCAPES = 8;
+    TOKEN_STARTS_ESCAPED = 16;
+    TokenList = class {
+      constructor(str2) {
+        this.str = str2;
+        this.slots = new Int32Array(48);
+        this.length = 0;
+        this.cleaned = /* @__PURE__ */ new Map();
+      }
+      /**
+       * Appends a token
+       *
+       * @param kind Kind and flags of the token
+       * @param start Offset of its first character
+       * @param end Offset just past its last character
+       * @return Index of the token
+       */
+      push(kind, start, end) {
+        if ((this.length + 1) * 3 > this.slots.length) {
+          const grown = new Int32Array(this.slots.length * 2);
+          grown.set(this.slots);
+          this.slots = grown;
+        }
+        const at = this.length * 3;
+        this.slots[at] = kind;
+        this.slots[at + 1] = start;
+        this.slots[at + 2] = end;
+        return this.length++;
+      }
+      /**
+       * Offset of the first character of a token that is part of its value. A text run that is
+       * no plain slice of the field still spans the whitespace and control characters its value
+       * is trimmed of.
+       */
+      contentStart(index) {
+        let start = this.slots[index * 3 + 1];
+        const end = this.slots[index * 3 + 2];
+        while (start < end && _isDroppedCode(this.str.charCodeAt(start))) {
+          start++;
+        }
+        return start;
+      }
+      /**
+       * Offset just past the last character of a token that is part of its value
+       */
+      contentEnd(index) {
+        const start = this.slots[index * 3 + 1];
+        let end = this.slots[index * 3 + 2];
+        while (end > start && _isDroppedCode(this.str.charCodeAt(end - 1))) {
+          end--;
+        }
+        return end;
+      }
+      /**
+       * The character of an operator token, an empty string for a text run
+       */
+      operatorAt(index) {
+        const at = index * 3;
+        return this.slots[at] & TOKEN_OPERATOR ? this.str.charAt(this.slots[at + 1]) : "";
+      }
+      /**
+       * Whether a token is an operator
+       */
+      isOperator(index) {
+        return (this.slots[index * 3] & TOKEN_OPERATOR) !== 0;
+      }
+      /**
+       * Whether the next character continues the run of a token without whitespace in between
+       */
+      noBreak(index) {
+        return (this.slots[index * 3] & TOKEN_NO_BREAK) !== 0;
+      }
+      /**
+       * Value of a token
+       */
+      value(index) {
+        const cleaned = this.cleaned.get(index);
+        if (cleaned !== void 0) {
+          return cleaned;
+        }
+        return this.str.slice(this.slots[index * 3 + 1], this.slots[index * 3 + 2]);
+      }
+    };
+    DOMAIN_LITERAL_TAIL = /@(\[[^[\]\\]*\])$/;
+    HAS_WHITESPACE = /\s/;
+    QUOTED_LOCAL_ADDR = /^("(?:[^"\\]|\\[\s\S])*"@\S+)(?:\s+([\s\S]+))?$/;
+    ADDR_SPEC = /^[^@\s]+@[^@\s]+$/;
+    LITERAL_ADDR_SPEC = /^[^@\s]+@\[[^[\]\\\s]*\]$/;
+    QUOTED_LOCAL_DOMAIN = /^@(?:[^@\s"]+|\[[^[\]\\\s]*\])$/;
+    LOOSE_ADDR_SPEC = /^[^@\s]+@\S+$/;
+    LOOSE_TEXT_ADDR = /\s*\b[^@\s]+@[^\s]+\b\s*/y;
+    LEADING_QUOTED_STRING = /^"(?:[^"\\]|\\[\s\S])*"/;
+    ASCII_ATEXT = new Uint8Array(128);
+    for (let code = 33; code < 127; code++) {
+      ASCII_ATEXT[code] = '()<>[]:;@\\,."'.indexOf(String.fromCharCode(code)) < 0 ? 1 : 0;
+    }
+    Tokenizer = class {
+      constructor(str2) {
+        this.str = (str2 || "").toString();
+        this.operatorCurrent = "";
+        this.operatorExpecting = "";
+        this.node = -1;
+        this.escaped = false;
+        this.inDomainLiteral = false;
+        this.afterAt = false;
+        this.inGroup = false;
+        this.innerQuoted = false;
+        this.innerComment = 0;
+        this.innerLiteral = false;
+        this.innerEscaped = false;
+        this.list = new TokenList(this.str);
+        this.operators = {
+          '"': '"',
+          "(": ")",
+          "<": ">",
+          ",": "",
+          // A group is read in the same pass as the rest of the list, so its ':' only marks
+          // where the name ends and its members are tokenized like any other address
+          ":": "",
+          // Semicolons are not a legal delimiter per the RFC2822 grammar other
+          // than for terminating a group, but they are also not valid for any
+          // other use in this context.  Given that some mail clients have
+          // historically allowed the semicolon as a delimiter equivalent to the
+          // comma in their UI, it makes sense to treat them the same as a comma
+          // when used outside of a group.
+          ";": ""
+        };
+      }
+      /**
+       * Tokenizes the original input string
+       *
+       * @return An array of operator|text tokens
+       */
+      tokenize() {
+        const str2 = this.str;
+        const len = str2.length;
+        for (let i = 0; i < len; i++) {
+          this.checkChar(str2.charAt(i), i);
+        }
+        this._closeText(len);
+        const list = this.list;
+        const slots = list.slots;
+        let kept = 0;
+        for (let i = 0, count = list.length; i < count; i++) {
+          const kind = slots[i * 3];
+          let start = slots[i * 3 + 1];
+          let end = slots[i * 3 + 2];
+          if (kind & TOKEN_DIRTY) {
+            const value = this._cleanValue(start, end, kind).trim();
+            if (!value) {
+              continue;
+            }
+            list.cleaned.set(kept, value);
+          } else if (!(kind & TOKEN_OPERATOR)) {
+            while (start < end && _isSpaceCode(str2.charCodeAt(start))) {
+              start++;
+            }
+            while (end > start && _isSpaceCode(str2.charCodeAt(end - 1))) {
+              end--;
+            }
+            if (start === end) {
+              continue;
+            }
+          }
+          slots[kept * 3] = kind;
+          slots[kept * 3 + 1] = start;
+          slots[kept * 3 + 2] = end;
+          kept++;
+        }
+        list.length = kept;
+        return list;
+      }
+      /**
+       * Ends the text run being collected, if there is one
+       *
+       * @param end Offset just past its last character
+       */
+      _closeText(end) {
+        if (this.node >= 0) {
+          this.list.slots[this.node * 3 + 2] = end;
+          this.node = -1;
+        }
+      }
+      /**
+       * Rebuilds the value of a text run that is no plain slice of the field, applying the
+       * rules checkChar collects characters by: an escaping backslash is dropped, a line break
+       * reads as a space and any other control character is left out
+       *
+       * @param start Offset of the first character of the run
+       * @param end Offset just past its last character
+       * @param kind Kind and flags of the run
+       * @return Value of the run
+       */
+      _cleanValue(start, end, kind) {
+        const str2 = this.str;
+        const escapes = (kind & TOKEN_ESCAPES) !== 0;
+        let escaped = (kind & TOKEN_STARTS_ESCAPED) !== 0;
+        let value = "";
+        for (let i = start; i < end; i++) {
+          const chr = str2.charAt(i);
+          if (escapes && !escaped && chr === "\\") {
+            escaped = true;
+            continue;
+          }
+          escaped = false;
+          if (chr === "\n") {
+            value += " ";
+          } else if (chr.charCodeAt(0) >= 33 || chr === " " || chr === "	") {
+            value += chr;
+          }
+        }
+        return value;
+      }
+      /**
+       * Checks if a character is an operator or text and acts accordingly
+       *
+       * @param chr Character from the address field
+       * @param i Offset of the character in the field
+       */
+      checkChar(chr, i) {
+        if (!this.escaped && !this.operatorExpecting) {
+          if (!this.inDomainLiteral && chr === "[" && this.afterAt) {
+            this.inDomainLiteral = true;
+          } else if (this.inDomainLiteral && (chr === "]" || chr === "," || chr === ";")) {
+            this.inDomainLiteral = false;
+          }
+        }
+        let nested = false;
+        if (this.operatorExpecting === ">") {
+          nested = this._trackInner(chr);
+          if (!nested && chr === ";" && this.inGroup) {
+            this._closeText(i);
+            this.operatorExpecting = "";
+            this._resetInner();
+          }
+        } else if (this.operatorExpecting === ")" && !this.escaped) {
+          if (chr === "(") {
+            this.innerComment++;
+          } else if (chr === ")" && this.innerComment) {
+            this.innerComment--;
+            nested = true;
+          }
+        }
+        if (this.escaped) {
+        } else if (chr === this.operatorExpecting && !nested) {
+          const nextChr = this.str.charAt(i + 1);
+          this._closeText(i);
+          this.list.push(nextChr && ![" ", "	", "\r", "\n", ",", ";"].includes(nextChr) ? TOKEN_OPERATOR | TOKEN_NO_BREAK : TOKEN_OPERATOR, i, i + 1);
+          if (chr !== ")") {
+            this.afterAt = false;
+          }
+          this.operatorExpecting = "";
+          this.escaped = false;
+          this._resetInner();
+          return;
+        } else if (!this.operatorExpecting && !(this.inDomainLiteral && chr === ":") && chr in this.operators) {
+          this._closeText(i);
+          this.list.push(TOKEN_OPERATOR, i, i + 1);
+          if (chr === ":") {
+            this.inGroup = true;
+          } else if (chr === ";") {
+            this.inGroup = false;
+          }
+          if (chr !== "(") {
+            this.afterAt = false;
+          }
+          this.operatorExpecting = this.operators[chr];
+          this.escaped = false;
+          this._resetInner();
+          return;
+        } else if (['"', "'", ")"].includes(this.operatorExpecting) && chr === "\\") {
+          this.escaped = true;
+          if (this.node >= 0) {
+            this.list.slots[this.node * 3] |= TOKEN_DIRTY;
+          }
+          return;
+        }
+        if (this.node < 0) {
+          this.node = this.list.push((this.operatorExpecting === '"' || this.operatorExpecting === ")" ? TOKEN_ESCAPES : 0) | (this.escaped ? TOKEN_STARTS_ESCAPED : 0), i, i);
+        }
+        if (chr === "\n") {
+          chr = " ";
+          this.list.slots[this.node * 3] |= TOKEN_DIRTY;
+        }
+        if (chr.charCodeAt(0) >= 33 || chr === " " || chr === "	") {
+          if (!this.operatorExpecting && chr !== " " && chr !== "	") {
+            this.afterAt = chr === "@";
+          }
+        } else {
+          this.list.slots[this.node * 3] |= TOKEN_DIRTY;
+        }
+        this.escaped = false;
+      }
+      /**
+       * Tracks the quoted strings, comments and domain literals inside an angle-addr, which its
+       * closer must not be read from. A backslash escapes the next character inside a quoted
+       * string and a comment. A domain literal opens right after an "@" and ends at the "]".
+       * dtext holds the list separators as well, and inside the brackets they never split the
+       * list anyway.
+       *
+       * @param chr Character from the address field
+       * @return true while the character sits inside one of them, the one that closes it included
+       */
+      _trackInner(chr) {
+        if (this.innerEscaped) {
+          this.innerEscaped = false;
+          return true;
+        }
+        if (this.innerQuoted) {
+          if (chr === "\\") {
+            this.innerEscaped = true;
+          } else if (chr === '"') {
+            this.innerQuoted = false;
+          }
+          return true;
+        }
+        if (this.innerComment) {
+          if (chr === "\\") {
+            this.innerEscaped = true;
+          } else if (chr === "(") {
+            this.innerComment++;
+          } else if (chr === ")") {
+            this.innerComment--;
+          }
+          return true;
+        }
+        if (this.innerLiteral) {
+          if (chr === "]") {
+            this.innerLiteral = false;
+          }
+          return true;
+        }
+        if (chr === '"') {
+          this.innerQuoted = true;
+          return true;
+        }
+        if (chr === "(") {
+          this.innerComment = 1;
+          return true;
+        }
+        if (chr === "[" && this.afterAt) {
+          this.innerLiteral = true;
+          return true;
+        }
+        if (!_isSpaceCode(chr.charCodeAt(0))) {
+          this.afterAt = chr === "@";
+        }
+        return false;
+      }
+      /**
+       * Forgets the nesting collected for the operator that just opened or ended
+       */
+      _resetInner() {
+        this.innerQuoted = false;
+        this.innerComment = 0;
+        this.innerLiteral = false;
+        this.innerEscaped = false;
+      }
+    };
+    addressparser_default = addressparser;
+  }
+});
+
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/punycode/index.js
 function error62(type) {
   throw new RangeError(errors[type]);
 }
@@ -52719,7 +53615,7 @@ function ucs2decode(string4) {
 }
 var maxInt, base, tMin, tMax, skew, damp, initialBias, initialN, delimiter, regexPunycode, regexNonASCII, regexSeparators, errors, baseMinusTMin, floor, stringFromCharCode, basicToDigit, digitToBasic, adapt, decode3, encode3, toUnicode, toASCII;
 var init_punycode = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/punycode/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/punycode/index.js"() {
     maxInt = 2147483647;
     base = 36;
     tMin = 1;
@@ -52890,7 +53786,7 @@ var init_punycode = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/url.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/url.js
 import net from "node:net";
 import urllib from "node:url";
 function stripSurroundingWhitespace(input2) {
@@ -52954,7 +53850,7 @@ function normalizeHostname(raw, href) {
 }
 var SLASHLESS_AUTHORITY, LEGACY_TRIM, AUTHORITY, FORBIDDEN_HOST_CHARS, CONTROL_CHARS, parse3, resolve;
 var init_url = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/url.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/url.js"() {
     init_punycode();
     SLASHLESS_AUTHORITY = /^([a-zA-Z][a-zA-Z0-9+.-]*:)(?!\/\/)([\s\S]+)$/;
     LEGACY_TRIM = /^[\x00-\x20\u00a0\ufeff]+/;
@@ -52964,12 +53860,12 @@ var init_url = __esm({
     parse3 = (input2, parseQueryString) => {
       input2 = stripSurroundingWhitespace(input2 || "");
       const slashless = SLASHLESS_AUTHORITY.exec(input2);
-      const normalized2 = slashless ? slashless[1] + "//" + slashless[2] : input2;
+      const normalized3 = slashless ? slashless[1] + "//" + slashless[2] : input2;
       let u;
       try {
-        u = new URL(normalized2);
+        u = new URL(normalized3);
       } catch (err) {
-        return legacyParse(normalized2, parseQueryString, err);
+        return legacyParse(normalized3, parseQueryString, err);
       }
       const hostname3 = normalizeHostname(u.hostname, u.href);
       const port = u.port || null;
@@ -53029,11 +53925,11 @@ var init_url = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/fetch/cookies.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/cookies.js
 import net2 from "node:net";
 var SESSION_TIMEOUT, Cookies, cookies_default;
 var init_cookies = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/fetch/cookies.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/cookies.js"() {
     init_url();
     SESSION_TIMEOUT = 1800;
     Cookies = class {
@@ -53071,6 +53967,9 @@ var init_cookies = __esm({
         }
         if (!cookie.expires) {
           cookie.expires = new Date(Date.now() + (Number(this.options.sessionTimeout || SESSION_TIMEOUT) || SESSION_TIMEOUT) * 1e3);
+        }
+        if (urlparts.protocol !== "https:" && (cookie.secure || this.cookies.some((stored) => stored.secure && this.compare(stored, cookie)))) {
+          return false;
         }
         return this.add(cookie);
       }
@@ -53112,6 +54011,7 @@ var init_cookies = __esm({
       parse(cookieStr) {
         const cookie = {};
         let hasNameValue = false;
+        let hasMaxAge = false;
         (cookieStr || "").toString().split(";").forEach((cookiePart) => {
           if (!cookiePart.trim()) {
             return;
@@ -53131,7 +54031,7 @@ var init_cookies = __esm({
           switch (name2.toLowerCase()) {
             case "expires": {
               const expires = new Date(value);
-              if (expires.toString() !== "Invalid Date") {
+              if (expires.toString() !== "Invalid Date" && !hasMaxAge) {
                 cookie.expires = expires;
               }
               break;
@@ -53148,6 +54048,7 @@ var init_cookies = __esm({
               break;
             case "max-age":
               cookie.expires = new Date(Date.now() + (Number(value) || 0) * 1e3);
+              hasMaxAge = true;
               break;
             case "secure":
               cookie.secure = true;
@@ -53207,14 +54108,16 @@ var init_cookies = __esm({
         return true;
       }
       /**
-       * Checks if two cookie objects are the same
+       * Checks if two cookie objects are the same cookie. A cookie is identified by its
+       * name, domain and path (RFC 6265 section 5.3), the Secure and HttpOnly flags are
+       * attributes of the stored cookie that an update replaces
        *
        * @param a Cookie to check against
        * @param b Cookie to check against
        * @returns True, if the cookies are the same
        */
       compare(a, b) {
-        return a.name === b.name && a.path === b.path && a.domain === b.domain && a.secure === b.secure && a.httponly === b.httponly;
+        return a.name === b.name && a.path === b.path && a.domain === b.domain;
       }
       /**
        * Checks if a cookie is expired
@@ -53247,20 +54150,20 @@ var init_cookies = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/package-info.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/package-info.js
 var name, version2, homepage;
 var init_package_info = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/package-info.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/package-info.js"() {
     name = "nodemailer";
-    version2 = "10.5.0";
+    version2 = "10.6.1";
     homepage = "https://nodemailer.com/";
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/errors.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/errors.js
 var ECONNECTION, ETIMEDOUT, ESOCKET, EENVELOPE, EMESSAGE, EOTP, ESTREAM, EABORT, ENOAUTH, EOAUTH2, EMAXLIMIT, EMAXRECIPIENTS, ESENDMAIL, ESES, ECONFIG, EPROXY, EFILEACCESS, EURLACCESS, EFETCH, createAbortError, isTransientError, isPermanentResponseCode, ERR_ACCESS_DENIED;
 var init_errors = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/errors.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/errors.js"() {
     ECONNECTION = "ECONNECTION";
     ETIMEDOUT = "ETIMEDOUT";
     ESOCKET = "ESOCKET";
@@ -53292,10 +54195,10 @@ var init_errors = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/objects.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/objects.js
 var isProtoKey, copyOwnKeys;
 var init_objects = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/objects.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/objects.js"() {
     isProtoKey = (key) => key === "__proto__";
     copyOwnKeys = (target, source, skip) => {
       Object.keys(source || {}).forEach((key) => {
@@ -53309,7 +54212,7 @@ var init_objects = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/fetch/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/index.js
 import http from "node:http";
 import https from "node:https";
 import zlib from "node:zlib";
@@ -53589,7 +54492,7 @@ function nmfetch(url2, options) {
 }
 var MAX_REDIRECTS, DEFAULT_TIMEOUT, DEFAULT_MAX_TIME, DEFAULT_MAX_BYTES, TLS_OPTION_KEYS, fetch_default;
 var init_fetch = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/fetch/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/index.js"() {
     init_url();
     init_cookies();
     init_package_info();
@@ -53629,7 +54532,7 @@ var init_fetch = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/index.js
 import util2 from "node:util";
 import fs from "node:fs";
 import dns from "node:dns";
@@ -53829,7 +54732,7 @@ function normalizeDomain(domain2, toUnicode2) {
 }
 var DNS_TTL, CACHE_CLEANUP_INTERVAL, MAX_CACHE_SIZE, lastCacheCleanup, networkInterfaces, networkInterfacesRead, _readNetworkInterfaces, isFamilySupported, resolve2, dnsCache, formatDNSValue, resolveHostname, parseConnectionUrl, _logFunc, getLogger, callbackPromise, parseDataURI, assign, encodeXText, streamErrors, URL_PARSER_UNSAFE, MAX_DOMAIN_LENGTH, MAX_LABEL_LENGTH;
 var init_shared = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/index.js"() {
     init_url();
     init_fetch();
     init_errors();
@@ -54245,7 +55148,7 @@ var init_shared = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js
 import path from "node:path";
 function detectMimeType(filename) {
   if (!filename) {
@@ -54282,7 +55185,7 @@ function detectExtension(mimeType) {
 }
 var defaultMimeType, defaultExtension, mimeTypes, extensions;
 var init_mime_types = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js"() {
     defaultMimeType = "application/octet-stream";
     defaultExtension = "bin";
     mimeTypes = /* @__PURE__ */ new Map([
@@ -56338,7 +57241,7 @@ var init_mime_types = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/base64/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/base64/index.js
 import { Transform } from "node:stream";
 function encode4(buffer) {
   if (typeof buffer === "string") {
@@ -56373,7 +57276,7 @@ function wrapBuffer(src, lineLength, final) {
 }
 var Encoder;
 var init_base64 = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/base64/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/base64/index.js"() {
     Encoder = class extends Transform {
       constructor(options) {
         super();
@@ -56439,7 +57342,7 @@ var init_base64 = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/qp/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/qp/index.js
 import { Transform as Transform2 } from "node:stream";
 function encode5(buffer) {
   return encodeBytes(typeof buffer === "string" ? Buffer.from(buffer, "utf-8") : buffer);
@@ -56544,7 +57447,7 @@ function checkRanges(nr, ranges) {
 }
 var MIN_LINE_LENGTH, QP_RANGES, QP_LITERAL, HEX_DIGITS, isWhitespace, ENCODE_SLICE_SIZE, Encoder2;
 var init_qp = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/qp/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/qp/index.js"() {
     MIN_LINE_LENGTH = 4;
     QP_RANGES = [
       [9],
@@ -56648,7 +57551,7 @@ var init_qp = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-funcs/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/index.js
 function isPlainText(value, isParam) {
   const re = isParam ? /[\x00-\x1f\x7f"\u0080-\uFFFF]/ : /[\x00-\x08\x0b\x0c\x0e-\x1f\u0080-\uFFFF]/;
   return typeof value === "string" && !re.test(value);
@@ -57171,7 +58074,7 @@ function safeEncodeURIComponent(str2) {
 }
 var VALID_ENCODED_WORD, LENIENT_ENCODED_WORD, TOKEN;
 var init_mime_funcs = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-funcs/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/index.js"() {
     init_base64();
     init_qp();
     init_mime_types();
@@ -57182,907 +58085,11 @@ var init_mime_funcs = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/addressparser/index.js
-function _domainAt(address) {
-  const literal2 = address.charAt(address.length - 1) === "]" ? DOMAIN_LITERAL_TAIL.exec(address) : null;
-  return literal2 ? address.length - literal2[1].length - 1 : address.lastIndexOf("@");
-}
-function _quoteLocalPart(address) {
-  const lastAt = _domainAt(address);
-  if (lastAt < 0) {
-    return address;
-  }
-  const user = address.substr(0, lastAt);
-  if (/^[^\s"(),:;<>@[\\\]]+$/.test(user) || /^"(?:[^"\\]|\\[\s\S])*"$/.test(user)) {
-    return address;
-  }
-  return '"' + user.replace(/["\\]/g, "\\$&") + '"@' + address.substr(lastAt + 1);
-}
-function _isAddrSpec(value) {
-  return ADDR_SPEC.test(value) || LITERAL_ADDR_SPEC.test(value);
-}
-function _isSpaceCode(code) {
-  return code === 32 || code >= 9 && code <= 13 || code === 160 || code === 5760 || code >= 8192 && code <= 8202 || code === 8232 || code === 8233 || code === 8239 || code === 8287 || code === 12288 || code === 65279;
-}
-function _isFoldingSpaceCode(code) {
-  return code === 32 || code === 9 || code === 13 || code === 10;
-}
-function _isFoldingGap(str2, from, to) {
-  for (let i = from; i < to; i++) {
-    if (!_isFoldingSpaceCode(str2.charCodeAt(i))) {
-      return false;
-    }
-  }
-  return true;
-}
-function _isDroppedCode(code) {
-  return code < 32 || code === 127 || _isSpaceCode(code);
-}
-function _isWordCode(code) {
-  return code >= 48 && code <= 57 || code >= 65 && code <= 90 || code >= 97 && code <= 122 || code === 95;
-}
-function _isBoundary(text, at) {
-  return _isWordCode(text.charCodeAt(at - 1)) !== _isWordCode(text.charCodeAt(at));
-}
-function _indexOfAt(text, from, to) {
-  for (let i = from; i < to; i++) {
-    if (text.charCodeAt(i) === 64) {
-      return i;
-    }
-  }
-  return -1;
-}
-function _joinAtSpacing(value, at) {
-  if (at < 0) {
-    return value;
-  }
-  let start = at;
-  while (start > 0 && _isSpaceCode(value.charCodeAt(start - 1))) {
-    start--;
-  }
-  let end = at + 1;
-  while (end < value.length && _isSpaceCode(value.charCodeAt(end))) {
-    end++;
-  }
-  const joined = start === at && end === at + 1 ? value : value.slice(0, start) + "@" + value.slice(end);
-  return _joinDomainDotSpacing(joined, start);
-}
-function _isAtextCode(code) {
-  return code < 128 ? ASCII_ATEXT[code] === 1 : !_isSpaceCode(code);
-}
-function _joinDomainDotSpacing(value, at) {
-  const len = value.length;
-  let pos = at + 1;
-  let spaced = false;
-  for (; ; ) {
-    const labelStart = pos;
-    while (pos < len && _isAtextCode(value.charCodeAt(pos))) {
-      pos++;
-    }
-    if (pos === labelStart) {
-      break;
-    }
-    let next = pos;
-    while (next < len && _isFoldingSpaceCode(value.charCodeAt(next))) {
-      next++;
-    }
-    if (value.charCodeAt(next) !== 46) {
-      break;
-    }
-    next++;
-    while (next < len && _isFoldingSpaceCode(value.charCodeAt(next))) {
-      next++;
-    }
-    if (next >= len || !_isAtextCode(value.charCodeAt(next))) {
-      break;
-    }
-    spaced = spaced || next !== pos + 1;
-    pos = next;
-  }
-  if (!spaced) {
-    return value;
-  }
-  let domain2 = "";
-  for (let k = at + 1; k < pos; k++) {
-    if (!_isFoldingSpaceCode(value.charCodeAt(k))) {
-      domain2 += value.charAt(k);
-    }
-  }
-  return value.slice(0, at + 1) + domain2 + value.slice(pos);
-}
-function _collapseAtSpacing(value) {
-  const quoted = LEADING_QUOTED_STRING.exec(value);
-  if (quoted) {
-    let at2 = quoted[0].length;
-    while (at2 < value.length && _isSpaceCode(value.charCodeAt(at2))) {
-      at2++;
-    }
-    if (value.charAt(at2) === "@" && value.indexOf("@", at2 + 1) < 0) {
-      return _joinAtSpacing(value, at2);
-    }
-  }
-  const at = value.indexOf("@");
-  if (at < 0 || value.indexOf("@", at + 1) >= 0 || value.lastIndexOf('"') > at) {
-    return value;
-  }
-  return _joinAtSpacing(value, at);
-}
-function _looseAddressStart(text) {
-  const len = text.length;
-  let pos = 0;
-  while (pos < len) {
-    while (pos < len && _isSpaceCode(text.charCodeAt(pos))) {
-      pos++;
-    }
-    if (pos >= len) {
-      break;
-    }
-    const runStart = pos;
-    let runEnd = pos;
-    while (runEnd < len && !_isSpaceCode(text.charCodeAt(runEnd))) {
-      runEnd++;
-    }
-    let at = _indexOfAt(text, runStart, runEnd);
-    if (at >= 0) {
-      let lastBoundary = -1;
-      for (let k = runEnd; k > runStart; k--) {
-        if (_isBoundary(text, k)) {
-          lastBoundary = k;
-          break;
-        }
-      }
-      let atomStart = runStart;
-      while (lastBoundary >= 0 && at >= 0) {
-        if (at > atomStart && runEnd > at + 1 && lastBoundary > at + 1) {
-          for (let start = atomStart; start < at; start++) {
-            if (_isBoundary(text, start)) {
-              if (start > runStart) {
-                return start;
-              }
-              let padded = runStart;
-              while (padded > 0 && _isSpaceCode(text.charCodeAt(padded - 1))) {
-                padded--;
-              }
-              return padded;
-            }
-          }
-        }
-        atomStart = at + 1;
-        at = _indexOfAt(text, atomStart, runEnd);
-      }
-    }
-    pos = runEnd;
-  }
-  return -1;
-}
-function _recoverAddrSpec(data) {
-  data.address = _collapseAtSpacing(data.address);
-  if (!HAS_WHITESPACE.test(data.address)) {
-    return;
-  }
-  let address;
-  let rest;
-  const quoted = data.address.match(QUOTED_LOCAL_ADDR);
-  if (quoted) {
-    if (!quoted[2]) {
-      return;
-    }
-    address = quoted[1];
-    rest = [quoted[2]];
-  } else {
-    if (data.address.indexOf('"') >= 0) {
-      return;
-    }
-    const parts = data.address.split(/\s+/);
-    let addrIndex = parts.findIndex(_isAddrSpec);
-    if (addrIndex < 0) {
-      addrIndex = parts.findIndex((part) => LOOSE_ADDR_SPEC.test(part));
-    }
-    if (addrIndex < 0) {
-      return;
-    }
-    address = parts.splice(addrIndex, 1)[0];
-    rest = parts;
-  }
-  data.address = address;
-  data.text = [data.text].concat(rest).filter((part) => part).join(" ");
-}
-function _stripAddressComments(address) {
-  const comments = [];
-  let result = "";
-  let comment = "";
-  let depth = 0;
-  let closer = "";
-  let lastChar = "";
-  let pendingSpace = false;
-  let firstChar = "";
-  let quoteSeen = false;
-  let routeEnd = -1;
-  for (let i = 0, len = address.length; i < len; i++) {
-    const chr = address.charAt(i);
-    if (depth) {
-      if (chr === "\\" && i < len - 1) {
-        comment += address.charAt(++i);
-      } else if (chr === "(") {
-        depth++;
-        comment += chr;
-      } else if (chr === ")" && !--depth) {
-        comments.push(comment.trim());
-        comment = "";
-        pendingSpace = lastChar !== "@";
-      } else {
-        comment += chr;
-      }
-      continue;
-    }
-    if (pendingSpace && chr !== "(") {
-      pendingSpace = false;
-      if (chr !== "@" && chr !== "<" && !_isSpaceCode(address.charCodeAt(i))) {
-        result += " ";
-        lastChar = " ";
-      }
-    }
-    if (closer) {
-      if (chr === "\\" && closer === '"' && i < len - 1) {
-        result += chr + address.charAt(++i);
-        lastChar = address.charAt(i);
-        continue;
-      }
-      if (chr === closer) {
-        closer = "";
-      }
-    } else if (chr === '"') {
-      closer = '"';
-      quoteSeen = true;
-    } else if (chr === ":" && routeEnd < 0 && firstChar === "@" && !quoteSeen) {
-      routeEnd = result.length + 1;
-    } else if (chr === "[") {
-      closer = "]";
-    } else if (chr === "(") {
-      depth = 1;
-      continue;
-    } else if (chr === "<") {
-      result = "";
-      lastChar = "";
-      comments.length = 0;
-      firstChar = "";
-      quoteSeen = false;
-      routeEnd = -1;
-      continue;
-    }
-    result += chr;
-    lastChar = chr;
-    if (!firstChar && !_isSpaceCode(address.charCodeAt(i))) {
-      firstChar = chr;
-    }
-  }
-  if (routeEnd >= 0 && result.indexOf("@", routeEnd) >= 0) {
-    result = result.slice(routeEnd);
-  }
-  if (depth) {
-    comments.push(comment.trim());
-  }
-  return { address: result.trim(), comments: comments.filter((text) => text) };
-}
-function _collectAddressParts(tokens, from, to) {
-  let state = "text";
-  const data = {
-    address: [],
-    comment: [],
-    text: [],
-    textWasQuoted: [],
-    quotedLocalAt: []
-  };
-  let insideQuotes = false;
-  let lastTextPureQuoted = false;
-  let lastTextHasAt = false;
-  let lastTextOpen = false;
-  let gapFrom = 0;
-  let gapsFolding = true;
-  const lastChars = { address: "", comment: "", text: "" };
-  for (let i = from; i < to; i++) {
-    const value = tokens.value(i);
-    const prevOperator = i > from ? tokens.operatorAt(i - 1) : "";
-    const prevNoBreak = i > from && tokens.noBreak(i - 1);
-    if (tokens.isOperator(i)) {
-      switch (value) {
-        case "<":
-          state = "address";
-          insideQuotes = false;
-          lastTextOpen = false;
-          break;
-        case "(":
-          state = "comment";
-          insideQuotes = false;
-          gapsFolding = gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
-          break;
-        case '"':
-          insideQuotes = !insideQuotes;
-          state = "text";
-          lastTextOpen = false;
-          break;
-        default:
-          state = "text";
-          insideQuotes = false;
-          if (value !== ")") {
-            lastTextOpen = false;
-          } else {
-            gapFrom = tokens.contentEnd(i);
-          }
-          break;
-      }
-    } else {
-      const opensAfterEmptyQuotedString = prevOperator === '"' && prevNoBreak && i > from + 1 && tokens.operatorAt(i - 2) === '"';
-      const parts = data[state];
-      const secondAt = lastTextHasAt && prevOperator === ")" && value.indexOf("@") >= 0;
-      const joinsDomain = !secondAt && lastTextOpen && lastTextHasAt && prevOperator === ")" && (lastChars.text === "." || value.charAt(0) === ".") && gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
-      const joins = joinsDomain || !secondAt && prevNoBreak && parts.length > 0 && (prevOperator !== ")" || lastChars[state] === "@" || value.charAt(0) === "@");
-      if (joins) {
-        const last = data[state].length - 1;
-        if (state === "text" && !insideQuotes) {
-          if (lastTextPureQuoted && value.charAt(0) === "@") {
-            data.quotedLocalAt[last] = data.text[last].length;
-          }
-          lastTextPureQuoted = false;
-        }
-        data[state][last] += value;
-        lastChars[state] = value.charAt(value.length - 1);
-        if (state === "text" && insideQuotes) {
-          data.textWasQuoted[last] = true;
-        }
-      } else {
-        data[state].push(value);
-        lastChars[state] = value.charAt(value.length - 1);
-        if (state === "text") {
-          data.textWasQuoted.push(insideQuotes || opensAfterEmptyQuotedString);
-          data.quotedLocalAt.push(opensAfterEmptyQuotedString && value.charAt(0) === "@" ? 0 : -1);
-          lastTextPureQuoted = insideQuotes;
-        }
-      }
-      if (state === "text") {
-        lastTextHasAt = joins && lastTextHasAt || !insideQuotes && value.indexOf("@") >= 0;
-        lastTextOpen = true;
-        gapFrom = tokens.contentEnd(i);
-        gapsFolding = true;
-      }
-    }
-  }
-  let textFromComment = false;
-  if (!data.text.length && data.comment.length) {
-    data.text = data.comment;
-    data.comment = [];
-    textFromComment = true;
-  }
-  return { data, textFromComment };
-}
-function _groupName(tokens, from, to) {
-  return _collectAddressParts(tokens, from, to).data.text.join(" ");
-}
-function _handleAddress(tokens, from, to) {
-  const collected = _collectAddressParts(tokens, from, to);
-  const data = collected.data;
-  let textFromComment = collected.textFromComment;
-  const addressComments = [];
-  const addressParts = [];
-  for (const part of data.address) {
-    const stripped = _stripAddressComments(part);
-    for (const comment of stripped.comments) {
-      addressComments.push(comment);
-    }
-    if (stripped.address) {
-      addressParts.push(stripped.address);
-    }
-  }
-  data.address = addressParts;
-  if (!data.address.length && data.text.length && !textFromComment) {
-    const candidates = data.text.map((part) => _collapseAtSpacing(part));
-    for (let i = 0; i < data.text.length; i++) {
-      const local = data.quotedLocalAt[i];
-      const quotedLocal = data.textWasQuoted[i] && local >= 0 && QUOTED_LOCAL_DOMAIN.test(data.text[i].slice(local)) ? _quoteLocalPart(data.text[i]) : "";
-      if (quotedLocal || !data.textWasQuoted[i] && _isAddrSpec(candidates[i])) {
-        data.address = [quotedLocal || candidates[i]];
-        data.text.splice(i, 1);
-        data.textWasQuoted.splice(i, 1);
-        data.quotedLocalAt.splice(i, 1);
-        break;
-      }
-    }
-    if (!data.address.length) {
-      let extracted = false;
-      for (let i = 0; i < data.text.length; i++) {
-        if (!data.textWasQuoted[i]) {
-          const part = candidates[i];
-          let remainder = data.text[i];
-          const at = _looseAddressStart(part);
-          if (at >= 0) {
-            LOOSE_TEXT_ADDR.lastIndex = at;
-            const match = LOOSE_TEXT_ADDR.exec(part);
-            if (match) {
-              data.address = [match[0].trim()];
-              extracted = true;
-              remainder = part.slice(0, at) + " " + part.slice(at + match[0].length);
-            }
-          }
-          data.text[i] = remainder.trim();
-          if (extracted) {
-            break;
-          }
-        }
-      }
-    }
-  }
-  if (!data.text.length && data.comment.length) {
-    data.text = data.comment;
-    data.comment = [];
-  }
-  if (data.address.length > 1) {
-    data.text = data.text.concat(data.address.splice(1));
-  }
-  const addressFromQuotedText = !data.address.length && data.textWasQuoted.some((wasQuoted) => wasQuoted);
-  data.text = data.text.join(" ");
-  data.address = data.address.join(" ");
-  if (addressFromQuotedText && data.text.indexOf("@") >= 0) {
-    data.address = _quoteLocalPart(_joinAtSpacing(data.text, _domainAt(data.text)));
-    data.text = "";
-  }
-  _recoverAddrSpec(data);
-  if (!data.text && addressComments.length) {
-    data.text = addressComments.join(" ");
-    textFromComment = true;
-  }
-  const address = {
-    address: data.address || (textFromComment ? "" : data.text) || "",
-    name: data.text || data.address || ""
-  };
-  if (address.address === address.name) {
-    if (/@/.test(address.address || "")) {
-      address.name = "";
-    } else {
-      address.address = "";
-    }
-  }
-  return address;
-}
-function _mergeNameFragments(list) {
-  const merged = [];
-  for (let i = list.length - 1; i >= 0; i--) {
-    const current = list[i];
-    const next = merged.length ? merged[merged.length - 1] : null;
-    if (next && current.address === "" && current.name && !current.group && next.address && next.name) {
-      next.name = current.name + ", " + next.name;
-    } else {
-      merged.push(current);
-    }
-  }
-  return merged.reverse();
-}
-function _parseAddressList(str2) {
-  const tokens = new Tokenizer(str2).tokenize();
-  const parsedAddresses = [];
-  let group = null;
-  let members2 = [];
-  let from = 0;
-  for (let i = 0, len = tokens.length; i <= len; i++) {
-    const operator = i < len ? tokens.operatorAt(i) : "";
-    if (i < len && operator !== "," && operator !== ";" && operator !== ":") {
-      continue;
-    }
-    if (operator === ":") {
-      if (!group) {
-        group = { name: _groupName(tokens, from, i), group: [] };
-        members2 = [];
-      }
-      from = i + 1;
-      continue;
-    }
-    if (i > from) {
-      const address = _handleAddress(tokens, from, i);
-      if (group) {
-        members2.push(address);
-      } else {
-        parsedAddresses.push(address);
-      }
-    }
-    from = i + 1;
-    if (group && (operator === ";" || i === len)) {
-      group.group = _mergeNameFragments(members2);
-      parsedAddresses.push(group);
-      group = null;
-    }
-  }
-  return _mergeNameFragments(parsedAddresses);
-}
-function addressparser(str2, options) {
-  const parsedAddresses = _parseAddressList(str2);
-  if (options?.flatten) {
-    const flatAddresses = [];
-    const walkAddressList = (list) => {
-      list.forEach((entry) => {
-        if (entry.group) {
-          return walkAddressList(entry.group);
-        }
-        flatAddresses.push(entry);
-      });
-    };
-    walkAddressList(parsedAddresses);
-    return flatAddresses;
-  }
-  return parsedAddresses;
-}
-var TOKEN_OPERATOR, TOKEN_NO_BREAK, TOKEN_DIRTY, TOKEN_ESCAPES, TOKEN_STARTS_ESCAPED, TokenList, DOMAIN_LITERAL_TAIL, HAS_WHITESPACE, QUOTED_LOCAL_ADDR, ADDR_SPEC, LITERAL_ADDR_SPEC, QUOTED_LOCAL_DOMAIN, LOOSE_ADDR_SPEC, LOOSE_TEXT_ADDR, LEADING_QUOTED_STRING, ASCII_ATEXT, Tokenizer, addressparser_default;
-var init_addressparser = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/addressparser/index.js"() {
-    TOKEN_OPERATOR = 1;
-    TOKEN_NO_BREAK = 2;
-    TOKEN_DIRTY = 4;
-    TOKEN_ESCAPES = 8;
-    TOKEN_STARTS_ESCAPED = 16;
-    TokenList = class {
-      constructor(str2) {
-        this.str = str2;
-        this.slots = new Int32Array(48);
-        this.length = 0;
-        this.cleaned = /* @__PURE__ */ new Map();
-      }
-      /**
-       * Appends a token
-       *
-       * @param kind Kind and flags of the token
-       * @param start Offset of its first character
-       * @param end Offset just past its last character
-       * @return Index of the token
-       */
-      push(kind, start, end) {
-        if ((this.length + 1) * 3 > this.slots.length) {
-          const grown = new Int32Array(this.slots.length * 2);
-          grown.set(this.slots);
-          this.slots = grown;
-        }
-        const at = this.length * 3;
-        this.slots[at] = kind;
-        this.slots[at + 1] = start;
-        this.slots[at + 2] = end;
-        return this.length++;
-      }
-      /**
-       * Offset of the first character of a token that is part of its value. A text run that is
-       * no plain slice of the field still spans the whitespace and control characters its value
-       * is trimmed of.
-       */
-      contentStart(index) {
-        let start = this.slots[index * 3 + 1];
-        const end = this.slots[index * 3 + 2];
-        while (start < end && _isDroppedCode(this.str.charCodeAt(start))) {
-          start++;
-        }
-        return start;
-      }
-      /**
-       * Offset just past the last character of a token that is part of its value
-       */
-      contentEnd(index) {
-        const start = this.slots[index * 3 + 1];
-        let end = this.slots[index * 3 + 2];
-        while (end > start && _isDroppedCode(this.str.charCodeAt(end - 1))) {
-          end--;
-        }
-        return end;
-      }
-      /**
-       * The character of an operator token, an empty string for a text run
-       */
-      operatorAt(index) {
-        const at = index * 3;
-        return this.slots[at] & TOKEN_OPERATOR ? this.str.charAt(this.slots[at + 1]) : "";
-      }
-      /**
-       * Whether a token is an operator
-       */
-      isOperator(index) {
-        return (this.slots[index * 3] & TOKEN_OPERATOR) !== 0;
-      }
-      /**
-       * Whether the next character continues the run of a token without whitespace in between
-       */
-      noBreak(index) {
-        return (this.slots[index * 3] & TOKEN_NO_BREAK) !== 0;
-      }
-      /**
-       * Value of a token
-       */
-      value(index) {
-        const cleaned = this.cleaned.get(index);
-        if (cleaned !== void 0) {
-          return cleaned;
-        }
-        return this.str.slice(this.slots[index * 3 + 1], this.slots[index * 3 + 2]);
-      }
-    };
-    DOMAIN_LITERAL_TAIL = /@(\[[^[\]\\]*\])$/;
-    HAS_WHITESPACE = /\s/;
-    QUOTED_LOCAL_ADDR = /^("(?:[^"\\]|\\[\s\S])*"@\S+)(?:\s+([\s\S]+))?$/;
-    ADDR_SPEC = /^[^@\s]+@[^@\s]+$/;
-    LITERAL_ADDR_SPEC = /^[^@\s]+@\[[^[\]\\\s]*\]$/;
-    QUOTED_LOCAL_DOMAIN = /^@(?:[^@\s"]+|\[[^[\]\\\s]*\])$/;
-    LOOSE_ADDR_SPEC = /^[^@\s]+@\S+$/;
-    LOOSE_TEXT_ADDR = /\s*\b[^@\s]+@[^\s]+\b\s*/y;
-    LEADING_QUOTED_STRING = /^"(?:[^"\\]|\\[\s\S])*"/;
-    ASCII_ATEXT = new Uint8Array(128);
-    for (let code = 33; code < 127; code++) {
-      ASCII_ATEXT[code] = '()<>[]:;@\\,."'.indexOf(String.fromCharCode(code)) < 0 ? 1 : 0;
-    }
-    Tokenizer = class {
-      constructor(str2) {
-        this.str = (str2 || "").toString();
-        this.operatorCurrent = "";
-        this.operatorExpecting = "";
-        this.node = -1;
-        this.escaped = false;
-        this.inDomainLiteral = false;
-        this.afterAt = false;
-        this.inGroup = false;
-        this.innerQuoted = false;
-        this.innerComment = 0;
-        this.innerLiteral = false;
-        this.innerEscaped = false;
-        this.list = new TokenList(this.str);
-        this.operators = {
-          '"': '"',
-          "(": ")",
-          "<": ">",
-          ",": "",
-          // A group is read in the same pass as the rest of the list, so its ':' only marks
-          // where the name ends and its members are tokenized like any other address
-          ":": "",
-          // Semicolons are not a legal delimiter per the RFC2822 grammar other
-          // than for terminating a group, but they are also not valid for any
-          // other use in this context.  Given that some mail clients have
-          // historically allowed the semicolon as a delimiter equivalent to the
-          // comma in their UI, it makes sense to treat them the same as a comma
-          // when used outside of a group.
-          ";": ""
-        };
-      }
-      /**
-       * Tokenizes the original input string
-       *
-       * @return An array of operator|text tokens
-       */
-      tokenize() {
-        const str2 = this.str;
-        const len = str2.length;
-        for (let i = 0; i < len; i++) {
-          this.checkChar(str2.charAt(i), i);
-        }
-        this._closeText(len);
-        const list = this.list;
-        const slots = list.slots;
-        let kept = 0;
-        for (let i = 0, count = list.length; i < count; i++) {
-          const kind = slots[i * 3];
-          let start = slots[i * 3 + 1];
-          let end = slots[i * 3 + 2];
-          if (kind & TOKEN_DIRTY) {
-            const value = this._cleanValue(start, end, kind).trim();
-            if (!value) {
-              continue;
-            }
-            list.cleaned.set(kept, value);
-          } else if (!(kind & TOKEN_OPERATOR)) {
-            while (start < end && _isSpaceCode(str2.charCodeAt(start))) {
-              start++;
-            }
-            while (end > start && _isSpaceCode(str2.charCodeAt(end - 1))) {
-              end--;
-            }
-            if (start === end) {
-              continue;
-            }
-          }
-          slots[kept * 3] = kind;
-          slots[kept * 3 + 1] = start;
-          slots[kept * 3 + 2] = end;
-          kept++;
-        }
-        list.length = kept;
-        return list;
-      }
-      /**
-       * Ends the text run being collected, if there is one
-       *
-       * @param end Offset just past its last character
-       */
-      _closeText(end) {
-        if (this.node >= 0) {
-          this.list.slots[this.node * 3 + 2] = end;
-          this.node = -1;
-        }
-      }
-      /**
-       * Rebuilds the value of a text run that is no plain slice of the field, applying the
-       * rules checkChar collects characters by: an escaping backslash is dropped, a line break
-       * reads as a space and any other control character is left out
-       *
-       * @param start Offset of the first character of the run
-       * @param end Offset just past its last character
-       * @param kind Kind and flags of the run
-       * @return Value of the run
-       */
-      _cleanValue(start, end, kind) {
-        const str2 = this.str;
-        const escapes = (kind & TOKEN_ESCAPES) !== 0;
-        let escaped = (kind & TOKEN_STARTS_ESCAPED) !== 0;
-        let value = "";
-        for (let i = start; i < end; i++) {
-          const chr = str2.charAt(i);
-          if (escapes && !escaped && chr === "\\") {
-            escaped = true;
-            continue;
-          }
-          escaped = false;
-          if (chr === "\n") {
-            value += " ";
-          } else if (chr.charCodeAt(0) >= 33 || chr === " " || chr === "	") {
-            value += chr;
-          }
-        }
-        return value;
-      }
-      /**
-       * Checks if a character is an operator or text and acts accordingly
-       *
-       * @param chr Character from the address field
-       * @param i Offset of the character in the field
-       */
-      checkChar(chr, i) {
-        if (!this.escaped && !this.operatorExpecting) {
-          if (!this.inDomainLiteral && chr === "[" && this.afterAt) {
-            this.inDomainLiteral = true;
-          } else if (this.inDomainLiteral && (chr === "]" || chr === "," || chr === ";")) {
-            this.inDomainLiteral = false;
-          }
-        }
-        let nested = false;
-        if (this.operatorExpecting === ">") {
-          nested = this._trackInner(chr);
-          if (!nested && chr === ";" && this.inGroup) {
-            this._closeText(i);
-            this.operatorExpecting = "";
-            this._resetInner();
-          }
-        } else if (this.operatorExpecting === ")" && !this.escaped) {
-          if (chr === "(") {
-            this.innerComment++;
-          } else if (chr === ")" && this.innerComment) {
-            this.innerComment--;
-            nested = true;
-          }
-        }
-        if (this.escaped) {
-        } else if (chr === this.operatorExpecting && !nested) {
-          const nextChr = this.str.charAt(i + 1);
-          this._closeText(i);
-          this.list.push(nextChr && ![" ", "	", "\r", "\n", ",", ";"].includes(nextChr) ? TOKEN_OPERATOR | TOKEN_NO_BREAK : TOKEN_OPERATOR, i, i + 1);
-          if (chr !== ")") {
-            this.afterAt = false;
-          }
-          this.operatorExpecting = "";
-          this.escaped = false;
-          this._resetInner();
-          return;
-        } else if (!this.operatorExpecting && !(this.inDomainLiteral && chr === ":") && chr in this.operators) {
-          this._closeText(i);
-          this.list.push(TOKEN_OPERATOR, i, i + 1);
-          if (chr === ":") {
-            this.inGroup = true;
-          } else if (chr === ";") {
-            this.inGroup = false;
-          }
-          if (chr !== "(") {
-            this.afterAt = false;
-          }
-          this.operatorExpecting = this.operators[chr];
-          this.escaped = false;
-          this._resetInner();
-          return;
-        } else if (['"', "'", ")"].includes(this.operatorExpecting) && chr === "\\") {
-          this.escaped = true;
-          if (this.node >= 0) {
-            this.list.slots[this.node * 3] |= TOKEN_DIRTY;
-          }
-          return;
-        }
-        if (this.node < 0) {
-          this.node = this.list.push((this.operatorExpecting === '"' || this.operatorExpecting === ")" ? TOKEN_ESCAPES : 0) | (this.escaped ? TOKEN_STARTS_ESCAPED : 0), i, i);
-        }
-        if (chr === "\n") {
-          chr = " ";
-          this.list.slots[this.node * 3] |= TOKEN_DIRTY;
-        }
-        if (chr.charCodeAt(0) >= 33 || chr === " " || chr === "	") {
-          if (!this.operatorExpecting && chr !== " " && chr !== "	") {
-            this.afterAt = chr === "@";
-          }
-        } else {
-          this.list.slots[this.node * 3] |= TOKEN_DIRTY;
-        }
-        this.escaped = false;
-      }
-      /**
-       * Tracks the quoted strings, comments and domain literals inside an angle-addr, which its
-       * closer must not be read from. A backslash escapes the next character inside a quoted
-       * string and a comment. A domain literal opens right after an "@" and ends at the "]".
-       * dtext holds the list separators as well, and inside the brackets they never split the
-       * list anyway.
-       *
-       * @param chr Character from the address field
-       * @return true while the character sits inside one of them, the one that closes it included
-       */
-      _trackInner(chr) {
-        if (this.innerEscaped) {
-          this.innerEscaped = false;
-          return true;
-        }
-        if (this.innerQuoted) {
-          if (chr === "\\") {
-            this.innerEscaped = true;
-          } else if (chr === '"') {
-            this.innerQuoted = false;
-          }
-          return true;
-        }
-        if (this.innerComment) {
-          if (chr === "\\") {
-            this.innerEscaped = true;
-          } else if (chr === "(") {
-            this.innerComment++;
-          } else if (chr === ")") {
-            this.innerComment--;
-          }
-          return true;
-        }
-        if (this.innerLiteral) {
-          if (chr === "]") {
-            this.innerLiteral = false;
-          }
-          return true;
-        }
-        if (chr === '"') {
-          this.innerQuoted = true;
-          return true;
-        }
-        if (chr === "(") {
-          this.innerComment = 1;
-          return true;
-        }
-        if (chr === "[" && this.afterAt) {
-          this.innerLiteral = true;
-          return true;
-        }
-        if (!_isSpaceCode(chr.charCodeAt(0))) {
-          this.afterAt = chr === "@";
-        }
-        return false;
-      }
-      /**
-       * Forgets the nesting collected for the operator that just opened or ended
-       */
-      _resetInner() {
-        this.innerQuoted = false;
-        this.innerComment = 0;
-        this.innerLiteral = false;
-        this.innerEscaped = false;
-      }
-    };
-    addressparser_default = addressparser;
-  }
-});
-
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/last-newline.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/last-newline.js
 import { Transform as Transform3 } from "node:stream";
 var LastNewline;
 var init_last_newline = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/last-newline.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/last-newline.js"() {
     LastNewline = class extends Transform3 {
       constructor() {
         super();
@@ -58112,11 +58119,11 @@ var init_last_newline = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/le-windows.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-windows.js
 import { Transform as Transform4 } from "node:stream";
 var LeWindows;
 var init_le_windows = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/le-windows.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-windows.js"() {
     LeWindows = class extends Transform4 {
       constructor(options) {
         super(options);
@@ -58154,11 +58161,11 @@ var init_le_windows = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/le-unix.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-unix.js
 import { Transform as Transform5 } from "node:stream";
 var LeUnix;
 var init_le_unix = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/le-unix.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-unix.js"() {
     LeUnix = class extends Transform5 {
       constructor(options) {
         super(options);
@@ -58189,7 +58196,7 @@ var init_le_unix = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/index.js
 import crypto from "node:crypto";
 import fs2 from "node:fs";
 import { PassThrough as PassThrough2, finished as finished2, pipeline } from "node:stream";
@@ -58220,7 +58227,7 @@ function _stripBoundaryControls(value) {
 }
 var FORMATTED_HEADERS, ATEXT, DOT_ATOM, QUOTED_STRING, PLAIN_ADDRESS, DOMAIN_LITERAL_TAIL2, PIPELINE_NOOP, MimeNode, mime_node_default;
 var init_mime_node = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/index.js"() {
     init_shared();
     init_mime_funcs();
     init_qp();
@@ -58623,8 +58630,8 @@ var init_mime_node = __esm({
             return;
           }
           if (typeof this.normalizeHeaderKey === "function") {
-            const normalized2 = this.normalizeHeaderKey(key, value);
-            const cleaned = typeof normalized2 === "string" ? normalized2.replace(/[\x00-\x1f\x7f]/g, "") : "";
+            const normalized3 = this.normalizeHeaderKey(key, value);
+            const cleaned = typeof normalized3 === "string" ? normalized3.replace(/[\x00-\x1f\x7f]/g, "") : "";
             if (cleaned) {
               key = cleaned;
             }
@@ -59072,13 +59079,13 @@ var init_mime_node = __esm({
             continue;
           }
           if (address && address.address) {
-            const normalized2 = this._normalizeAddress(address.address);
-            if (normalized2 === address.address && typeof address.name === "string") {
+            const normalized3 = this._normalizeAddress(address.address);
+            if (normalized3 === address.address && typeof address.name === "string") {
               flattened.push(address);
               continue;
             }
             const copy = copyOwnKeys({}, address);
-            copy.address = normalized2;
+            copy.address = normalized3;
             copy.name = address.name || "";
             flattened.push(copy);
             continue;
@@ -59429,7 +59436,7 @@ var init_mime_node = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mail-composer/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mail-composer/index.js
 function isContentObject(value) {
   const content3 = value;
   return typeof value === "object" && !!(content3.content || content3.path || content3.href || content3.raw);
@@ -59488,7 +59495,7 @@ function otpError(message) {
 }
 var MailComposer, mail_composer_default;
 var init_mail_composer = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mail-composer/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mail-composer/index.js"() {
     init_mime_node();
     init_mime_funcs();
     init_errors();
@@ -59979,7 +59986,7 @@ var init_mail_composer = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/message-parser.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/message-parser.js
 import { Transform as Transform6 } from "node:stream";
 function _trimFieldName(str2) {
   let start = 0;
@@ -59994,7 +60001,7 @@ function _trimFieldName(str2) {
 }
 var MessageParser, message_parser_default;
 var init_message_parser = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/message-parser.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/message-parser.js"() {
     MessageParser = class extends Transform6 {
       constructor(options) {
         super(options);
@@ -60122,12 +60129,12 @@ var init_message_parser = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js
 import { Transform as Transform7 } from "node:stream";
 import crypto2 from "node:crypto";
 var CHAR_CR, CHAR_LF, CHAR_SPACE, CHAR_TAB, CRLF, EMPTY_LINES, RelaxedBody, relaxed_body_default;
 var init_relaxed_body = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js"() {
     CHAR_CR = 13;
     CHAR_LF = 10;
     CHAR_SPACE = 32;
@@ -60249,7 +60256,7 @@ var init_relaxed_body = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/sign.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/sign.js
 import crypto3 from "node:crypto";
 function unsupportedHashAlgoError(hashAlgo) {
   const err = new Error('Unsupported DKIM hash algorithm "' + hashAlgo + '"');
@@ -60258,7 +60265,7 @@ function unsupportedHashAlgoError(hashAlgo) {
 }
 function sign(headers2, hashAlgo, bodyHash, options) {
   options = options || {};
-  const defaultFieldNames = "From:Sender:Reply-To:Subject:Date:Message-ID:To:Cc:MIME-Version:Content-Type:Content-Transfer-Encoding:Content-ID:Content-Description:Resent-Date:Resent-From:Resent-Sender:Resent-To:Resent-Cc:Resent-Message-ID:In-Reply-To:References:List-Id:List-Help:List-Unsubscribe:List-Subscribe:List-Post:List-Owner:List-Archive:OTP-Token";
+  const defaultFieldNames = "From:Sender:Reply-To:Subject:Date:Message-ID:To:Cc:MIME-Version:Content-Type:Content-Transfer-Encoding:Content-ID:Content-Description:Resent-Date:Resent-From:Resent-Sender:Resent-To:Resent-Cc:Resent-Message-ID:In-Reply-To:References:List-Id:List-Help:List-Unsubscribe:List-Unsubscribe-Post:List-Subscribe:List-Post:List-Owner:List-Archive:OTP-Token";
   const fieldNames = options.headerFieldNames || defaultFieldNames;
   const canonicalizedHeaderData = relaxedHeaders(headers2, fieldNames, options.skipFields);
   const dkimHeader = generateDKIMHeader(options.domainName, options.keySelector, canonicalizedHeaderData.fieldNames, hashAlgo, bodyHash);
@@ -60326,7 +60333,7 @@ function relaxedHeaderLine(line) {
 }
 var sign_default;
 var init_sign = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/sign.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/sign.js"() {
     init_shared();
     init_mime_funcs();
     init_errors();
@@ -60336,14 +60343,14 @@ var init_sign = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/index.js
 import { PassThrough as PassThrough3 } from "node:stream";
 import fs3 from "node:fs";
 import path2 from "node:path";
 import crypto4 from "node:crypto";
 var DKIM_ALGO, MAX_MESSAGE_SIZE, DKIMSigner, DKIM, dkim_default;
 var init_dkim = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/index.js"() {
     init_message_parser();
     init_relaxed_body();
     init_sign();
@@ -60560,7 +60567,7 @@ var init_dkim = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js
 import net5 from "node:net";
 import tls from "node:tls";
 function httpProxyClient(proxyUrl, destinationPort, destinationHost, tlsOptions, callback) {
@@ -60690,7 +60697,7 @@ function httpProxyClient(proxyUrl, destinationPort, destinationHost, tlsOptions,
 }
 var MAX_RESPONSE_HEADER_BYTES, unbracket, http_proxy_client_default;
 var init_http_proxy_client = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js"() {
     init_url();
     init_errors();
     MAX_RESPONSE_HEADER_BYTES = 64 * 1024;
@@ -60699,10 +60706,10 @@ var init_http_proxy_client = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mailer/mail-message.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/mail-message.js
 var hasOwn, MailMessage;
 var init_mail_message = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mailer/mail-message.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/mail-message.js"() {
     init_shared();
     init_mime_node();
     init_mime_funcs();
@@ -60981,7 +60988,7 @@ var init_mail_message = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mailer/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/index.js
 import { EventEmitter } from "node:events";
 import util3 from "node:util";
 import net6 from "node:net";
@@ -60992,7 +60999,7 @@ function isAbortSignal(value) {
 }
 var DEFAULT_MAX_RECIPIENTS, Mail, mailer_default;
 var init_mailer = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mailer/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/index.js"() {
     init_shared();
     init_mime_types();
     init_mail_composer();
@@ -61387,11 +61394,11 @@ var init_mailer = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js
 import { Transform as Transform8 } from "node:stream";
 var INSERT_LF, INSERT_LF_DOT, INSERT_CR, INSERT_DOT, DataStream;
 var init_data_stream = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js"() {
     INSERT_LF = Buffer.from("\n");
     INSERT_LF_DOT = Buffer.from("\n.");
     INSERT_CR = Buffer.from("\r");
@@ -61478,7 +61485,7 @@ var init_data_stream = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js
 function sesRegion(host) {
   const labels = host.toLowerCase().replace(/\.$/, "").split(".");
   const domain2 = labels.slice(-2).join(".");
@@ -61504,14 +61511,14 @@ function parseServerMessageId(response, host) {
 }
 var OUTLOOK_REPLY, SES_REPLY, AWS_REGION;
 var init_server_message_id = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js"() {
     OUTLOOK_REPLY = /^250 2\.0\.0 OK (<[^<>\s]+\.prod\.outlook\.com>)/i;
     SES_REPLY = /^250 Ok ([0-9a-f]+(?:-[0-9a-f]+)+)$/i;
     AWS_REGION = /^[a-z]{2}(?:-[a-z]+)+-\d+$/;
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/index.js
 import { EventEmitter as EventEmitter2 } from "node:events";
 import net7 from "node:net";
 import tls2 from "node:tls";
@@ -61553,7 +61560,7 @@ function maskAuthCommand(cmd) {
 }
 var CONNECTION_TIMEOUT, SOCKET_TIMEOUT, GREETING_TIMEOUT, DNS_TIMEOUT, CLOSE_TIMEOUT, KEEPALIVE_DELAY, TEARDOWN_NOOP, MAX_RESPONSE_SIZE, SMTPConnection, smtp_connection_default;
 var init_smtp_connection = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/index.js"() {
     init_package_info();
     init_data_stream();
     init_shared();
@@ -61847,11 +61854,13 @@ var init_smtp_connection = __esm({
           return;
         }
         this._closing = true;
-        const closeMethod = this.stage === "init" ? "destroy" : "end";
+        const configuredCloseTimeout = this.options.socketCloseTimeout;
+        const socketCloseTimeout = typeof configuredCloseTimeout === "number" && Number.isFinite(configuredCloseTimeout) && configuredCloseTimeout >= 0 ? configuredCloseTimeout : CLOSE_TIMEOUT;
+        const closeMethod = this.stage === "init" || socketCloseTimeout === 0 ? "destroy" : "end";
         this.logger.debug({
           tnx: "smtp"
         }, 'Closing connection to the server using "%s"', closeMethod);
-        const socket = this._socket && this._socket.socket || this._socket;
+        const socket = this._socket;
         if (this._currentDataStream) {
           try {
             this._currentDataStream.unpipe(this._socket);
@@ -61880,7 +61889,7 @@ var init_smtp_connection = __esm({
             socket.on("error", TEARDOWN_NOOP);
             socket[closeMethod]();
             if (closeMethod === "end") {
-              const closeTimer = setTimeout(() => socket.destroy(), CLOSE_TIMEOUT);
+              const closeTimer = setTimeout(() => socket.destroy(), socketCloseTimeout);
               if (typeof closeTimer.unref === "function") {
                 closeTimer.unref();
               }
@@ -63259,12 +63268,12 @@ var init_smtp_connection = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/xoauth2/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/xoauth2/index.js
 import { Stream } from "node:stream";
 import crypto7 from "node:crypto";
 var XOAuth2, xoauth2_default;
 var init_xoauth2 = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/xoauth2/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/xoauth2/index.js"() {
     init_fetch();
     init_shared();
     init_errors();
@@ -63598,11 +63607,11 @@ var init_xoauth2 = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js
 import { EventEmitter as EventEmitter3 } from "node:events";
 var PoolResource;
 var init_pool_resource = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js"() {
     init_smtp_connection();
     init_shared();
     init_xoauth2();
@@ -63904,10 +63913,10 @@ var init_pool_resource = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/well-known/services.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/services.js
 var services;
 var init_services = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/well-known/services.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/services.js"() {
     services = {
       "126": {
         "description": "126 Mail (NetEase)",
@@ -64369,6 +64378,12 @@ var init_services = __esm({
         "host": "smtp-relay.brevo.com",
         "port": 587
       },
+      "Sendora": {
+        "description": "Sendora",
+        "host": "smtp.sendora.se",
+        "port": 465,
+        "secure": true
+      },
       "SendPulse": {
         "description": "SendPulse",
         "host": "smtp-pulse.com",
@@ -64602,7 +64617,7 @@ var init_services = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/well-known/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/index.js
 function normalizeKey(key) {
   return key.replace(/[^a-zA-Z0-9.-]/g, "").toLowerCase();
 }
@@ -64621,7 +64636,7 @@ function wellKnown(key) {
 }
 var normalized;
 var init_well_known = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/well-known/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/index.js"() {
     init_services();
     normalized = {};
     Object.keys(services).forEach((key) => {
@@ -64638,11 +64653,11 @@ var init_well_known = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-pool/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/index.js
 import { EventEmitter as EventEmitter4 } from "node:events";
 var REQUEUE_BASE_DELAY, REQUEUE_MAX_DELAY, SMTPPool, smtp_pool_default;
 var init_smtp_pool = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-pool/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/index.js"() {
     init_pool_resource();
     init_smtp_connection();
     init_well_known();
@@ -65208,11 +65223,11 @@ var init_smtp_pool = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-transport/index.js
 import { EventEmitter as EventEmitter5 } from "node:events";
 var MESSAGE_AUTH_KEYS, SMTPTransport, smtp_transport_default;
 var init_smtp_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-transport/index.js"() {
     init_smtp_connection();
     init_well_known();
     init_shared();
@@ -65552,12 +65567,12 @@ var init_smtp_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/sendmail-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/sendmail-transport/index.js
 import { spawn } from "node:child_process";
 import { pipeline as pipeline2 } from "node:stream";
 var STDIN_ERROR_EXIT_WAIT, SendmailTransport, sendmail_transport_default;
 var init_sendmail_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/sendmail-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/sendmail-transport/index.js"() {
     init_package_info();
     init_shared();
     init_errors();
@@ -65726,10 +65741,10 @@ var init_sendmail_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/stream-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/stream-transport/index.js
 var StreamTransport, stream_transport_default;
 var init_stream_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/stream-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/stream-transport/index.js"() {
     init_package_info();
     init_shared();
     init_le_windows();
@@ -65823,10 +65838,10 @@ var init_stream_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/json-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/json-transport/index.js
 var JSONTransport, json_transport_default;
 var init_json_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/json-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/json-transport/index.js"() {
     init_package_info();
     init_shared();
     JSONTransport = class {
@@ -65883,7 +65898,7 @@ var init_json_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/ses-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/ses-transport/index.js
 import EventEmitter6 from "node:events";
 function tagSesError(err) {
   if (err && typeof err === "object" && !err.code) {
@@ -65893,7 +65908,7 @@ function tagSesError(err) {
 }
 var SESTransport, ses_transport_default;
 var init_ses_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/ses-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/ses-transport/index.js"() {
     init_package_info();
     init_shared();
     init_errors();
@@ -66075,7 +66090,7 @@ var init_ses_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/nodemailer.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/nodemailer.js
 function createTransport(transporter, defaults) {
   let options;
   if (
@@ -66198,7 +66213,7 @@ function getTestMessageUrl(info) {
 }
 var etherealApi, etherealWeb, etherealApiKey, etherealCache, testAccount, nodemailer, nodemailer_default;
 var init_nodemailer = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/nodemailer.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/nodemailer.js"() {
     init_mailer();
     init_shared();
     init_smtp_pool();
@@ -66756,6 +66771,47 @@ async function sendViaSmtp(opts, config2, createTransport2 = nodemailer_default.
     return {
       success: false,
       error: `SMTP send failed: ${detail}.${tlsHint}`,
+      ...rejected !== void 0 ? { rejected } : {}
+    };
+  } finally {
+    try {
+      transporter?.close();
+    } catch (error63) {
+      console.error(`Failed to close SMTP transport: ${errText(error63)}`);
+    }
+  }
+}
+async function submitRawViaSmtp(raw, envelope, config2, createTransport2 = nodemailer_default.createTransport) {
+  let transporter;
+  let attempted = false;
+  try {
+    resolveSmtpFrom(envelope.from, config2);
+    transporter = createTransport2({
+      host: config2.host,
+      port: config2.port,
+      secure: config2.secure,
+      requireTLS: !config2.secure && !config2.allowPlaintext,
+      auth: { user: config2.user, pass: config2.pass }
+    });
+    attempted = true;
+    const info = await transporter.sendMail({ raw, envelope });
+    const accepted = recipientAddresses(info.accepted);
+    const rejected = recipientAddresses(info.rejected);
+    return {
+      success: true,
+      messageId: info.messageId,
+      ...accepted !== void 0 ? { accepted } : {},
+      ...rejected !== void 0 ? { rejected } : {},
+      ...accepted !== void 0 && rejected !== void 0 ? { partial: accepted.length > 0 && rejected.length > 0 } : {}
+    };
+  } catch (error63) {
+    if (attempted && !definiteSmtpFailure(error63)) return unknownSmtpResult(error63);
+    const rejected = recipientAddresses(
+      error63 && typeof error63 === "object" && "rejected" in error63 ? error63.rejected : void 0
+    );
+    return {
+      success: false,
+      error: `SMTP send failed: ${errText(error63)}`,
       ...rejected !== void 0 ? { rejected } : {}
     };
   } finally {
@@ -68023,12 +68079,14 @@ __export(imapClient_exports, {
   imapRenameMailbox: () => imapRenameMailbox,
   imapSearchMessages: () => imapSearchMessages,
   imapThread: () => imapThread,
+  imapTrashSavedDraft: () => imapTrashSavedDraft,
   imapUnflagMessage: () => imapUnflagMessage,
   imapUnreadCount: () => imapUnreadCount,
   imapUpdateSavedDraft: () => imapUpdateSavedDraft,
   isGmailHost: () => isGmailHost,
   isImapAccount: () => isImapAccount,
   listImapAccountLabels: () => listImapAccountLabels,
+  listImapFromErrors: () => listImapFromErrors,
   mailFlagBitsFor: () => mailFlagBitsFor,
   mailFlagColorIndex: () => mailFlagColorIndex,
   matchMailbox: () => matchMailbox,
@@ -68082,6 +68140,19 @@ function depsForAccount(account, deps) {
 function depsForMessageRef(ref, deps) {
   return depsForAccount(ref.account, deps);
 }
+function parseImapFrom(value, where) {
+  if (value === void 0 || value === null) return {};
+  if (typeof value !== "string") return { fromError: `${where}: "from" must be a string.` };
+  const trimmed = value.trim();
+  if (!trimmed) return {};
+  const bad = { fromError: `${where}: "from" must be one email address, got "${trimmed}".` };
+  if (/[\r\n\0]/.test(trimmed)) return bad;
+  const parsed = addressparser_default(trimmed);
+  if (parsed.length !== 1 || !("address" in parsed[0])) return bad;
+  const address = parsed[0].address?.trim() ?? "";
+  if (!/^[^\s@]+@[^\s@]+$/.test(address)) return bad;
+  return { from: trimmed };
+}
 function isTruthySetting(value) {
   return /^(1|true|yes|on)$/i.test(value?.trim() ?? "");
 }
@@ -68106,7 +68177,8 @@ function listImapAccountSpecs(env = process.env) {
       port: env[IMAP_ENV.port] ? Number.parseInt(env[IMAP_ENV.port], 10) : 993,
       password: env[IMAP_ENV.password],
       keychainService: env[IMAP_ENV.keychainService]?.trim(),
-      keychainAccount: env[IMAP_ENV.keychainAccount]?.trim()
+      keychainAccount: env[IMAP_ENV.keychainAccount]?.trim(),
+      ...parseImapFrom(env[IMAP_ENV.from], IMAP_ENV.from)
     };
     specs.push(legacy);
     seen.add(imapIdentityKey(legacy));
@@ -68141,7 +68213,8 @@ function listImapAccountSpecs(env = process.env) {
             password: str(a.password),
             keychainService: str(a.keychainService),
             keychainAccount: str(a.keychainAccount),
-            tlsCaFile: str(a.tlsCaFile)
+            tlsCaFile: str(a.tlsCaFile),
+            ...parseImapFrom(a.from, `${IMAP_ENV.accounts} entry "${label}"`)
           });
         }
       }
@@ -68414,8 +68487,8 @@ function describeMailboxFailure(error63) {
   return safe.length > 300 ? `${safe.slice(0, 300)}\u2026` : safe;
 }
 function hasMailboxFlag(mailbox, wanted) {
-  const normalized2 = wanted.toLowerCase();
-  return [...mailbox.flags ?? []].some((flag) => flag.toLowerCase() === normalized2);
+  const normalized3 = wanted.toLowerCase();
+  return [...mailbox.flags ?? []].some((flag) => flag.toLowerCase() === normalized3);
 }
 function messageDateEpoch(message) {
   return (sentDate(message) ?? validDate(message.internalDate))?.getTime() ?? 0;
@@ -68672,14 +68745,44 @@ async function fetchMailboxMatches(client, path3, criteria, page, colorIndex) {
   }
 }
 async function run(args, listMode, deps) {
+  const scoped = { ...deps, account: deps.account ?? args.account };
+  try {
+    return await runOnClient(args, listMode, scoped);
+  } catch (error63) {
+    if (!(error63 instanceof ImapCallStopped)) throw error63;
+    const where = args.mailbox ?? (listMode ? "INBOX" : "*");
+    const timedOutMailboxes = [where];
+    const label = scoped.config?.accountLabel ?? scoped.account ?? "default";
+    return {
+      text: `No messages ${listMode ? "listed" : "matched"} via IMAP (account ${label}): the IMAP server did not answer before the call stopped.` + stoppedNote(timedOutMailboxes, deps.signal),
+      messages: [],
+      count: 0,
+      partial: true,
+      failedMailboxes: [],
+      failedMailboxReasons: {},
+      omittedMessages: [],
+      timedOutMailboxes,
+      stoppedBy: stoppedByDeadline(deps.signal) ? "deadline" : "cancelled"
+    };
+  }
+}
+async function stepOrStop(work, client, cfg, deps) {
+  const outcome = await raceStop(work, deps.signal);
+  if (outcome === STOPPED) {
+    abandonClient(client, cfg, deps);
+    throw new ImapCallStopped();
+  }
+  return outcome;
+}
+async function runOnClient(args, listMode, deps) {
   return useClient(
-    { ...deps, account: deps.account ?? args.account },
+    deps,
     async (client, cfg) => {
       const unscopedSearch = !listMode && !args.mailbox;
       let paths;
       let allMailboxCount = 0;
       if (unscopedSearch) {
-        const listed = await client.list();
+        const listed = await stepOrStop(client.list(), client, cfg, deps);
         const selectable = listed.filter((mailbox) => !hasMailboxFlag(mailbox, "\\Noselect"));
         const allMailbox = selectable.find(
           (mailbox) => mailbox.specialUse?.toLowerCase() === "\\all"
@@ -68690,7 +68793,14 @@ async function run(args, listMode, deps) {
           throw new Error(`No selectable IMAP mailboxes found for account ${cfg.accountLabel}.`);
         }
       } else {
-        paths = [await resolveMailboxPath(client, args.mailbox, listMode ? "list" : "search")];
+        paths = [
+          await stepOrStop(
+            resolveMailboxPath(client, args.mailbox, listMode ? "list" : "search"),
+            client,
+            cfg,
+            deps
+          )
+        ];
       }
       const limit = args.limit ?? 50;
       const offset = args.offset ?? 0;
@@ -68968,30 +69078,58 @@ function scheduleIdleClose(key) {
   e.idle = setTimeout(() => void dropPool(key), ms);
   e.idle.unref?.();
 }
-async function acquirePooled(cfg) {
+function forgetPooled(key, client) {
+  const entry = pools.get(key);
+  if (entry && entry.client === client) {
+    if (entry.idle) clearTimeout(entry.idle);
+    pools.delete(key);
+  }
+  try {
+    client.close?.();
+  } catch {
+  }
+}
+async function acquirePooled(cfg, signal) {
+  if (signal?.aborted) throw new ImapCallStopped();
   const key = poolKey(cfg);
   const existing = pools.get(key);
   if (existing) {
     if (existing.idle) clearTimeout(existing.idle);
+    let alive;
     try {
-      await existing.client.noop();
-      return existing.client;
+      alive = await raceStop(existing.client.noop(), signal);
     } catch {
       await dropPool(key);
     }
+    if (alive === STOPPED) {
+      forgetPooled(key, existing.client);
+      throw new ImapCallStopped();
+    }
+    if (pools.get(key) === existing) return existing.client;
   }
   const inFlight = connecting.get(key);
   if (inFlight) return inFlight;
+  const self = {};
   const p = (async () => {
-    const client = await poolConnect(cfg);
+    const client = await (signal ? poolConnect(cfg, signal) : poolConnect(cfg));
+    if (connecting.get(key) !== self.p) {
+      client.close?.();
+      throw new ImapCallStopped();
+    }
     pools.set(key, { client });
     return client;
   })();
+  self.p = p;
   connecting.set(key, p);
+  const onStop = () => {
+    if (connecting.get(key) === p) connecting.delete(key);
+  };
+  signal?.addEventListener("abort", onStop, { once: true });
   try {
     return await p;
   } finally {
-    connecting.delete(key);
+    signal?.removeEventListener("abort", onStop);
+    if (connecting.get(key) === p) connecting.delete(key);
   }
 }
 async function imapHealthCheck(deps = {}) {
@@ -69027,8 +69165,9 @@ async function __resetPool() {
 }
 async function useClient(deps, fn, retryOnDrop = false) {
   const cfg = deps.config ?? resolveImapConfig(process.env, deps.account);
+  const signal = deps.signal;
   if (deps.connect) {
-    const client = await deps.connect(cfg);
+    const client = await (signal ? deps.connect(cfg, signal) : deps.connect(cfg));
     try {
       return await fn(client, cfg);
     } finally {
@@ -69037,15 +69176,21 @@ async function useClient(deps, fn, retryOnDrop = false) {
     }
   }
   const key = poolKey(cfg);
+  const acquire = async () => {
+    const got = await raceStop(acquirePooled(cfg, signal), signal);
+    if (got === STOPPED) throw new ImapCallStopped();
+    return got;
+  };
   try {
-    const client = await acquirePooled(cfg);
+    const client = await acquire();
     const r = await fn(client, cfg);
     scheduleIdleClose(key);
     return r;
   } catch (e) {
+    if (e instanceof ImapCallStopped || signal?.aborted) throw e;
     await dropPool(key);
     if (retryOnDrop) {
-      const client = await acquirePooled(cfg);
+      const client = await acquire();
       try {
         const r = await fn(client, cfg);
         scheduleIdleClose(key);
@@ -69253,7 +69398,15 @@ function resolveDraftImapAccount(account, smtpUser, env = process.env) {
       );
     }
   }
-  return { label: spec.accountLabel, user: spec.user };
+  if (spec.fromError) throw new Error(spec.fromError);
+  return {
+    label: spec.accountLabel,
+    user: spec.user,
+    ...spec.from ? { from: spec.from } : {}
+  };
+}
+function listImapFromErrors(env = process.env) {
+  return listImapAccountSpecs(env).flatMap((s) => s.fromError ? [s.fromError] : []);
 }
 async function imapAppendDraft(account, raw, deps = {}) {
   return withClient({ ...deps, account: deps.account ?? account }, async (client, cfg) => {
@@ -69499,9 +69652,24 @@ async function imapGetMessageSource(id, deps = {}) {
 async function imapGetMessageRfc822(id, opts = {}, deps = {}) {
   const ref = decodeImapId(id);
   if (!ref) return { success: false, error: `Not an IMAP message id: "${id}".` };
+  if (opts.requireDraftMailbox && (!ref.account || !ref.path || !Number.isSafeInteger(ref.uid) || ref.uid < 1 || ref.uid > 4294967295))
+    return { success: false, error: "A complete stored Drafts identity is required." };
+  if (opts.requireDraftMailbox && !deps.config && listImapAccountSpecs().filter((spec) => specMatchesSelector(spec, ref.account)).length !== 1)
+    return {
+      success: false,
+      error: "Draft account is absent or ambiguous; no fallback is permitted."
+    };
   const requested = Math.floor(opts.maxBytes ?? MAX_RFC822_INLINE_BYTES);
   const limit = Math.min(Math.max(1, requested), MAX_RFC822_FILE_BYTES);
-  return withClient(depsForMessageRef(ref, deps), async (client) => {
+  return withClient(depsForMessageRef(ref, deps), async (client, cfg) => {
+    if (opts.requireDraftMailbox) {
+      const boxes = (await client.list()).filter(
+        (box) => !box.flags?.has("\\Noselect") && (box.specialUse?.toLowerCase() === "\\drafts" || box.flags?.has("\\Drafts"))
+      );
+      if (boxes.length !== 1 || boxes[0].path !== ref.path) {
+        return { success: false, error: `"${ref.path}" is not the account's Drafts mailbox.` };
+      }
+    }
     const lock = await client.getMailboxLock(ref.path, { readOnly: true });
     try {
       const mb = client.mailbox;
@@ -69526,6 +69694,10 @@ async function imapGetMessageRfc822(id, opts = {}, deps = {}) {
       }
       const bytes = asBuffer(msg.source);
       const size = typeof msg.size === "number" ? msg.size : void 0;
+      if (opts.requireDraftMailbox && (msg.uid !== ref.uid || !msg.flags?.has("\\Draft") || msg.flags.has("\\Deleted") || !uidValidity || !client.mailbox || client.mailbox.uidValidity?.toString() !== uidValidity))
+        return { success: false, error: "The stored message is not the requested active draft." };
+      if (opts.requireDraftMailbox && size !== void 0 && Math.abs(size - bytes.length) > 1024 + size * 0.02)
+        return { success: false, error: "Stored draft source is incomplete; no send performed." };
       if (bytes.length > limit) {
         return {
           success: false,
@@ -69547,6 +69719,12 @@ async function imapGetMessageRfc822(id, opts = {}, deps = {}) {
         success: true,
         acquisition: {
           account: ref.account,
+          accountUser: cfg.user,
+          envelopeRecipients: msg.envelope?.to || msg.envelope?.cc || msg.envelope?.bcc ? {
+            to: msg.envelope.to?.map((address) => address.address ?? "") ?? [],
+            cc: msg.envelope.cc?.map((address) => address.address ?? "") ?? [],
+            bcc: msg.envelope.bcc?.map((address) => address.address ?? "") ?? []
+          } : void 0,
           mailbox: ref.path,
           uid: ref.uid,
           uidValidity,
@@ -69810,6 +69988,112 @@ async function verifyExpunged(client, uid, path3) {
     };
   } catch (e) {
     return { verdict: "unverified", why: `the post-delete check could not run: ${errText2(e)}` };
+  }
+}
+async function imapTrashSavedDraft(id, approved, deps = {}) {
+  let attempted = false;
+  try {
+    const ref = decodeImapId(id);
+    if (!ref || !ref.account || !ref.path || !Number.isSafeInteger(ref.uid) || ref.uid < 1 || ref.uid > 4294967295 || !/^[1-9]\d*$/.test(approved.uidValidity) || !/^[a-f0-9]{64}$/i.test(approved.sha256))
+      throw new Error("Cleanup requires the submitted draft's complete identity and revision.");
+    if (!deps.config && listImapAccountSpecs().filter((spec) => specMatchesSelector(spec, ref.account)).length !== 1)
+      throw new Error("Draft account is absent or ambiguous; cleanup refused.");
+    return await withClient(depsForMessageRef(ref, deps), async (client) => {
+      const boxes = (await client.list()).filter((box) => !box.flags?.has("\\Noselect"));
+      const special = (name2) => boxes.filter(
+        (box) => box.specialUse?.toLowerCase() === name2.toLowerCase() || box.flags?.has(name2)
+      );
+      const drafts = special("\\Drafts"), trash = special("\\Trash");
+      if (drafts.length !== 1 || drafts[0].path !== ref.path || trash.length !== 1 || trash[0].path === ref.path)
+        throw new Error(
+          "Cleanup requires unambiguous, distinct SPECIAL-USE Drafts and Trash mailboxes."
+        );
+      if (!client.capabilities?.has("MOVE"))
+        throw new Error("Draft cleanup requires server-side MOVE; no COPY/EXPUNGE fallback.");
+      const lock = await client.getMailboxLock(ref.path, { readOnly: false });
+      try {
+        const assertRevisionMailbox = () => {
+          if (!client.mailbox || client.mailbox.readOnly || client.mailbox.uidValidity?.toString() !== approved.uidValidity)
+            throw new Error("Draft mailbox revision changed or became read-only; cleanup refused.");
+        };
+        assertRevisionMailbox();
+        const message = await client.fetchOne(
+          String(ref.uid),
+          {
+            uid: true,
+            flags: true,
+            size: true,
+            source: { start: 0, maxLength: MAX_RFC822_FILE_BYTES + 1 }
+          },
+          { uid: true }
+        );
+        if (!message || message.uid !== ref.uid || !message.flags?.has("\\Draft") || message.flags.has("\\Deleted") || !message.source?.length)
+          throw new Error("Submitted draft is missing or no longer active; cleanup refused.");
+        const bytes = asBuffer(message.source);
+        if (bytes.length > MAX_RFC822_FILE_BYTES || message.size !== void 0 && Math.abs(message.size - bytes.length) > 1024 + message.size * 0.02 || createHash("sha256").update(bytes).digest("hex") !== approved.sha256.toLowerCase())
+          throw new Error("Stored draft differs from the submitted revision; cleanup refused.");
+        assertRevisionMailbox();
+        attempted = true;
+        const moved = await client.messageMove([ref.uid], trash[0].path, { uid: true });
+        if (!moved) {
+          try {
+            assertRevisionMailbox();
+            const still = await client.fetchOne(
+              String(ref.uid),
+              { uid: true, source: { start: 0, maxLength: MAX_RFC822_FILE_BYTES + 1 } },
+              { uid: true }
+            );
+            assertRevisionMailbox();
+            if (still && still.source?.length && createHash("sha256").update(asBuffer(still.source)).digest("hex") === approved.sha256.toLowerCase()) {
+              attempted = false;
+              return {
+                success: false,
+                removed: false,
+                error: "Server rejected draft MOVE to Trash; the draft is unchanged in Drafts."
+              };
+            }
+          } catch {
+          }
+          return {
+            success: false,
+            error: "Draft MOVE to Trash was not acknowledged and the source could not be confirmed in place; inspect Drafts and Trash without resending."
+          };
+        }
+        try {
+          assertRevisionMailbox();
+          const remaining = await client.fetchOne(String(ref.uid), { uid: true }, { uid: true });
+          assertRevisionMailbox();
+          if (remaining)
+            return {
+              success: true,
+              verification: {
+                verdict: "unverified",
+                why: "MOVE was acknowledged, but the source UID is still visible; inspect Drafts and Trash without resending."
+              }
+            };
+          return {
+            success: true,
+            removed: true,
+            verification: {
+              verdict: "verified",
+              how: `MOVE to ${trash[0].path} acknowledged and source UID ${ref.uid} absent in UIDVALIDITY ${approved.uidValidity}.`
+            }
+          };
+        } catch (error63) {
+          return {
+            success: true,
+            verification: {
+              verdict: "unverified",
+              why: `MOVE was acknowledged but readback failed: ${errText2(error63)}`
+            }
+          };
+        }
+      } finally {
+        lock.release();
+      }
+    });
+  } catch (error63) {
+    return { success: false, ...attempted ? {} : { removed: false }, error: errText2(error63) };
   }
 }
 async function imapDeleteMessageById(id, deps = {}) {
@@ -70268,12 +70552,13 @@ async function imapThread(id, deps = {}, limit = 50) {
     true
   );
 }
-var import_imapflow, IMAP_ENV, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, MAX_HTML_SCAN_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
+var import_imapflow, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, MAX_HTML_SCAN_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
 var init_imapClient = __esm({
   "src/services/imapClient.ts"() {
     "use strict";
     init_callStop();
     import_imapflow = __toESM(require_imap_flow(), 1);
+    init_addressparser();
     init_smtpMailer();
     init_docsUrls();
     init_attachmentName();
@@ -70293,11 +70578,19 @@ var init_imapClient = __esm({
       keychainService: "APPLE_MAIL_MCP_IMAP_KEYCHAIN_SERVICE",
       keychainAccount: "APPLE_MAIL_MCP_IMAP_KEYCHAIN_ACCOUNT",
       allowPlaintext: "APPLE_MAIL_MCP_IMAP_ALLOW_PLAINTEXT",
+      from: "APPLE_MAIL_MCP_IMAP_FROM",
       // C2 multi-account: JSON array of additional accounts, e.g.
       // [{"account":"Work","user":"me@co.com","host":"imap.co.com","keychainService":"imap.co.com"}]
       accounts: "APPLE_MAIL_MCP_IMAP_ACCOUNTS"
     };
-    defaultConnect = async (cfg) => {
+    ImapCallStopped = class extends Error {
+      constructor() {
+        super("IMAP call stopped before it reached the mailbox");
+        this.name = "ImapCallStopped";
+      }
+    };
+    defaultConnect = async (cfg, signal) => {
+      if (signal?.aborted) throw new ImapCallStopped();
       let lastCommandError;
       const keepErr = (entry) => {
         if (entry && typeof entry === "object" && "err" in entry) {
@@ -70318,9 +70611,12 @@ var init_imapClient = __esm({
       });
       client.on("error", () => {
       });
+      const onAbort = () => client.close();
+      signal?.addEventListener("abort", onAbort, { once: true });
       try {
         await client.connect();
       } catch (error63) {
+        if (signal?.aborted) throw new ImapCallStopped();
         if (!cfg.secure && !cfg.allowPlaintext) {
           const detail = error63 instanceof Error ? error63.message : String(error63);
           throw new Error(
@@ -70328,6 +70624,8 @@ var init_imapClient = __esm({
           );
         }
         throw error63;
+      } finally {
+        signal?.removeEventListener("abort", onAbort);
       }
       return client;
     };
@@ -77688,8 +77986,8 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
   const _normalized = cached(() => normalizeDef(def));
   const memo2 = globalConfig.memoizer;
   const generateFastpass = (shape) => {
-    const normalized2 = _normalized.value;
-    const syms = normalized2.symbolKeys;
+    const normalized3 = _normalized.value;
+    const syms = normalized3.symbolKeys;
     const doc = new Doc(["payload", "ctx"], { shape, inst, memo: memo2, syms });
     const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
     const prefixStr = (id, k) => `
@@ -77707,11 +78005,11 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     doc.write(`const input = payload.value;`);
     const ids = /* @__PURE__ */ Object.create(null);
     let counter = 0;
-    for (const key of normalized2.allKeys) {
+    for (const key of normalized3.allKeys) {
       ids[key] = `key_${counter++}`;
     }
     doc.write(memo2 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
-    for (const key of normalized2.allKeys) {
+    for (const key of normalized3.allKeys) {
       if (key === "__proto__")
         continue;
       const id = ids[key];
@@ -94194,23 +94492,23 @@ function fromJSONSchema(schema, params) {
   if (typeof schema === "boolean") {
     return schema ? z.any() : z.never();
   }
-  let normalized2;
+  let normalized3;
   try {
-    normalized2 = JSON.parse(JSON.stringify(schema));
+    normalized3 = JSON.parse(JSON.stringify(schema));
   } catch {
     throw new Error("fromJSONSchema input is not valid JSON (possibly cyclic); use $defs/$ref for recursive schemas");
   }
-  const version4 = detectVersion(normalized2, params?.defaultTarget);
-  const defs = normalized2.$defs || normalized2.definitions || {};
+  const version4 = detectVersion(normalized3, params?.defaultTarget);
+  const defs = normalized3.$defs || normalized3.definitions || {};
   const ctx = {
     version: version4,
     defs,
     refs: /* @__PURE__ */ new Map(),
     processing: /* @__PURE__ */ new Set(),
-    rootSchema: normalized2,
+    rootSchema: normalized3,
     registry: params?.registry ?? globalRegistry
   };
-  return convertSchema(normalized2, ctx);
+  return convertSchema(normalized3, ctx);
 }
 
 // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/deep-partial.js
@@ -100209,6 +100507,7 @@ var TOOL_ANNOTATIONS = {
   "enable-rule": { ...SEND, idempotentHint: true },
   // Outbound mail: leaves the machine and cannot be recalled
   "send-email": SEND,
+  "send-saved-draft": SEND,
   "send-serial-email": SEND,
   "reply-to-message": SEND,
   // sends by default (send: true)
@@ -100671,6 +100970,193 @@ function executeAppleScript(script, options = {}) {
 // src/services/appleMailManager.ts
 init_imapClient();
 init_docsUrls();
+
+// src/services/draftSend.ts
+init_addressparser();
+init_imapClient();
+init_smtpMailer();
+init_savedDraftMime();
+init_headers();
+import { createHash as createHash2 } from "node:crypto";
+var attemptedRevisions = /* @__PURE__ */ new Map();
+var fetchDraft = (id) => imapGetMessageRfc822(id, { maxBytes: MAX_RFC822_FILE_BYTES, requireDraftMailbox: true });
+function addressFields(headers2, name2) {
+  const values = headers2.filter((field) => field.name.toLowerCase() === name2);
+  const addresses2 = values.flatMap(
+    (field) => addressparser_default(field.value, { flatten: true }).map((item) => item.address)
+  );
+  if (addresses2.some((address) => !/^[^\s@<>]+@[^\s@<>]+$/.test(address)))
+    throw new Error("Draft has an invalid " + name2 + " address; no send performed.");
+  return addresses2;
+}
+function cleanDraftHeaders(raw, keepBcc) {
+  const source = raw.toString("latin1");
+  const match = /\r?\n\r?\n/.exec(source);
+  if (!match) throw new Error("Draft has no MIME header/body boundary.");
+  const separator = match[0];
+  const lines = source.slice(0, match.index).split(/\r?\n/);
+  const kept = [];
+  let omit2 = false;
+  for (const line of lines) {
+    if (!/^[ \t]/.test(line)) {
+      const name2 = line.slice(0, line.indexOf(":")).toLowerCase();
+      omit2 = !keepBcc && name2 === "bcc" || [
+        "x-unsent",
+        "x-apple-mail-draft",
+        "x-uniform-type-identifier",
+        "x-universally-unique-identifier"
+      ].includes(name2);
+    }
+    if (!omit2) kept.push(line);
+  }
+  return Buffer.from(
+    kept.join(separator.startsWith("\r") ? "\r\n" : "\n") + separator + source.slice(match.index + separator.length),
+    "latin1"
+  );
+}
+var normalized2 = (addresses2) => [...new Set(addresses2.map((x) => x.toLowerCase()))].sort().join("\0");
+function prepare(acquisition, draftId) {
+  if (!/^[1-9]\d*$/.test(acquisition.uidValidity ?? "") || !acquisition.flags.includes("\\Draft") || acquisition.flags.includes("\\Deleted"))
+    throw new Error("A current active draft with UIDVALIDITY is required; no send performed.");
+  const sha256 = createHash2("sha256").update(acquisition.bytes).digest("hex");
+  if (sha256 !== acquisition.sha256 || acquisition.bytes.length > MAX_RFC822_FILE_BYTES || acquisition.size !== void 0 && Math.abs(acquisition.size - acquisition.bytes.length) > 1024 + acquisition.size * 0.02)
+    throw new Error("Draft MIME acquisition is incomplete or inconsistent; no send performed.");
+  const content3 = previewSavedDraftMime(acquisition.bytes);
+  const parsed = parseHeaderBlock(decodeHeaderBytes(acquisition.bytes));
+  const sender = addressFields(parsed.headers, "sender");
+  if (sender.length && (sender.length !== 1 || sender[0].toLowerCase() !== content3.from.toLowerCase()))
+    throw new Error("A different Sender identity cannot be approved by this version.");
+  const messageIds = parsed.headers.filter((field) => field.name.toLowerCase() === "message-id");
+  if (messageIds.length !== 1 || !/^<[^<>\s]+@[^<>\s]+>$/.test(messageIds[0].value.trim()))
+    throw new Error("Stored draft needs an unambiguous Message-ID; no send performed.");
+  const envelope = acquisition.envelopeRecipients;
+  if (!envelope)
+    throw new Error("IMAP did not report draft envelope recipients; no send performed.");
+  if (["to", "cc", "bcc"].some((field) => {
+    const name2 = field;
+    return normalized2(content3[name2]) !== normalized2(envelope[name2]);
+  }))
+    throw new Error("Draft MIME recipients differ from the IMAP envelope; no send performed.");
+  if (!content3.to.length && !content3.cc.length && !content3.bcc.length)
+    throw new Error("Draft needs at least one recipient; no send performed.");
+  const preview = {
+    ...content3,
+    status: "preview",
+    draftId,
+    uid: acquisition.uid,
+    sha256,
+    uidValidity: acquisition.uidValidity,
+    replyTo: addressFields(parsed.headers, "reply-to")
+  };
+  return {
+    preview,
+    // nodemailer's info.messageId for a raw send is its own generated id, never on the
+    // wire; the stored header is what recipients and the Sent copy actually carry.
+    messageId: messageIds[0].value.trim(),
+    wire: cleanDraftHeaders(acquisition.bytes, false),
+    sentCopy: cleanDraftHeaders(acquisition.bytes, true)
+  };
+}
+async function sendSavedDraft(input2, deps = {}) {
+  if (!input2.draftId.startsWith("imap:"))
+    throw new Error('Use an imap: id from list-messages on Drafts (transport: "imap").');
+  if (!input2.dryRun && (!/^[a-f0-9]{64}$/i.test(input2.approvedSha256 ?? "") || !/^[1-9]\d*$/.test(input2.approvedUidValidity ?? "")))
+    throw new Error("A fresh preview sha256 and uidValidity are required before sending.");
+  const attempts = deps.attempts ?? attemptedRevisions;
+  const key = createHash2("sha256").update(
+    JSON.stringify([
+      input2.draftId,
+      input2.approvedUidValidity,
+      input2.approvedSha256?.toLowerCase()
+    ])
+  ).digest("hex");
+  const previous = input2.dryRun ? void 0 : attempts.get(key);
+  if (previous === null)
+    throw new Error("Submission for this revision is already in progress; do not resend.");
+  if (previous) return { ...previous, alreadyAttempted: true };
+  const fetched = await (deps.fetch ?? fetchDraft)(input2.draftId);
+  if (!fetched.success) throw new Error(fetched.error);
+  const prepared = prepare(fetched.acquisition, input2.draftId);
+  if (input2.dryRun) return prepared.preview;
+  if (prepared.preview.sha256 !== input2.approvedSha256?.toLowerCase() || prepared.preview.uidValidity !== input2.approvedUidValidity)
+    throw new Error("Draft changed since the approved preview; review the current draft again.");
+  const cfg = (deps.smtpConfig ?? ((from) => resolveSmtpConfig(process.env, from)))(
+    prepared.preview.from
+  );
+  resolveSmtpFrom(prepared.preview.from, cfg);
+  if (fetched.acquisition.accountUser?.toLowerCase() !== cfg.user.toLowerCase())
+    throw new Error("Draft account or From address does not match the configured SMTP identity.");
+  const envelope = {
+    from: prepared.preview.from,
+    to: [.../* @__PURE__ */ new Set([...prepared.preview.to, ...prepared.preview.cc, ...prepared.preview.bcc])]
+  };
+  if (attempts.has(key))
+    throw new Error(
+      "This revision has already been attempted; inspect its submission before retrying."
+    );
+  if (attempts.size >= 1e4)
+    throw new Error("Submission history limit reached; provider reconciliation is required.");
+  attempts.set(key, null);
+  let submitted;
+  try {
+    submitted = await (deps.submit ?? submitRawViaSmtp)(prepared.wire, envelope, cfg);
+  } catch (error63) {
+    submitted = unknownSmtpResult(error63);
+  }
+  const partial2 = submitted.partial === true || !!submitted.accepted?.length && !!submitted.rejected?.length;
+  const full = submitted.success && !submitted.deliveryUnknown && !partial2 && submitted.accepted !== void 0 && submitted.rejected?.length === 0 && normalized2(submitted.accepted) === normalized2(envelope.to);
+  const unknown2 = !!submitted.deliveryUnknown || submitted.success && !full && !partial2;
+  const result = {
+    status: unknown2 ? "submission_unknown" : partial2 ? "partial" : full ? "submitted" : "not_submitted",
+    success: submitted.success,
+    messageId: prepared.messageId,
+    ...smtpDeliveryFields(submitted),
+    ...partial2 ? { partial: true } : {},
+    ...unknown2 ? { deliveryUnknown: true } : {},
+    error: submitted.error ?? (unknown2 ? "SMTP acceptance for the entire approved recipient set is unconfirmed; do not resend automatically." : void 0),
+    draftRemoved: false,
+    draftCleanupStatus: "not_attempted"
+  };
+  if (!submitted.success && !unknown2 && !partial2) {
+    attempts.delete(key);
+    return result;
+  }
+  if (unknown2) {
+    attempts.set(key, result);
+    return result;
+  }
+  try {
+    const copy = await (deps.appendSent ?? ((user, raw, smtpHost) => imapAppendSentCopy(user, raw, {}, { smtpHost })))(cfg.user, prepared.sentCopy, cfg.host);
+    if (copy.attempted) {
+      result.sentCopy = copy.success ?? false;
+      if (!copy.success) result.sentCopyError = copy.error;
+      if (copy.alreadyFiled) result.sentCopyAlreadyFiled = true;
+    }
+  } catch (error63) {
+    result.sentCopy = false;
+    result.sentCopyError = error63 instanceof Error ? error63.message : String(error63);
+  }
+  if (full) {
+    try {
+      const removed = await (deps.removeDraft ?? imapTrashSavedDraft)(input2.draftId, {
+        sha256: prepared.preview.sha256,
+        uidValidity: prepared.preview.uidValidity
+      });
+      result.draftRemovalVerification = removed.verification;
+      result.draftRemovalError = removed.error;
+      result.draftRemoved = removed.removed === true && removed.verification?.verdict === "verified" ? true : removed.removed === false ? false : void 0;
+      result.draftCleanupStatus = result.draftRemoved === true ? "verified" : removed.success ? "unverified" : removed.removed === false ? "failed" : "unknown";
+    } catch (error63) {
+      result.draftRemoved = void 0;
+      result.draftCleanupStatus = "unknown";
+      result.draftRemovalError = error63 instanceof Error ? error63.message : String(error63);
+    }
+  }
+  attempts.set(key, result);
+  return result;
+}
+
+// src/services/appleMailManager.ts
 init_mimeParse();
 init_attachmentName();
 init_headers();
@@ -101831,8 +102317,8 @@ function inMessagesFolder(dir) {
 function parseEmlxBody(bytes) {
   const source = emlxSource(bytes);
   if (source === null) return null;
-  const normalized2 = messageText(source).replace(/\s+/g, " ").trim();
-  return normalized2 ? normalized2.slice(0, MAX_BODY_CHARS) : null;
+  const normalized3 = messageText(source).replace(/\s+/g, " ").trim();
+  return normalized3 ? normalized3.slice(0, MAX_BODY_CHARS) : null;
 }
 function ftsPhrase(text) {
   return `"${text.replace(/"/g, '""')}"`;
@@ -104177,8 +104663,8 @@ function parseAppleScriptDate(dateStr) {
     );
   }
   const withoutPrefix = dateStr.replace(/^date\s+/, "");
-  const normalized2 = withoutPrefix.replace(" at ", " ");
-  const parsed = new Date(normalized2);
+  const normalized3 = withoutPrefix.replace(" at ", " ");
+  const parsed = new Date(normalized3);
   return isNaN(parsed.getTime()) ? /* @__PURE__ */ new Date(NaN) : parsed;
 }
 function buildAppleScriptDate(varName, d) {
@@ -104433,6 +104919,10 @@ function buildSearchCondition(filters) {
   return conditions.length > 0 ? `whose ${conditions.join(" and ")}` : "";
 }
 var AppleMailManager = class {
+  /** Preview or submit the exact approved stored MIME; no AppleScript fallback. */
+  sendSavedDraft(input2) {
+    return sendSavedDraft(input2);
+  }
   /**
    * Default account used when no account is specified.
    */
@@ -110224,7 +110714,7 @@ async function runThreadedDraft(deps, args) {
     preflightAttachments(args.attachments);
     const smtp = deps.smtpIdentity();
     const acct = deps.resolveAccount(args.account, smtp.user);
-    const from = smtp.user && smtp.user.toLowerCase() === acct.user.toLowerCase() && smtp.from ? smtp.from : acct.user;
+    const from = smtp.user && smtp.user.toLowerCase() === acct.user.toLowerCase() && smtp.from ? smtp.from : acct.from ?? acct.user;
     const raw = await deps.compose(
       {
         to: args.to,
@@ -110319,7 +110809,8 @@ var REFERENCES_SCHEMA = external_exports.array(MESSAGE_ID_TOKEN_SCHEMA).min(1, "
 );
 
 // src/tools/savedDraft.ts
-var header = external_exports.string().max(1e4).regex(/^[^\r\n\0]*$/, "Headers cannot contain CR, LF or NUL");
+init_smtpMailer();
+var header = external_exports.string().max(1e4).regex(/^[^\r\n\u0000]*$/, "Headers cannot contain CR, LF or NUL");
 var recipients = external_exports.array(header.min(1)).max(100);
 var SAVED_DRAFT_CHANGES_SCHEMA = external_exports.object({
   subject: header.optional(),
@@ -110366,6 +110857,62 @@ var content2 = {
     })
   )
 };
+var SEND_SAVED_DRAFT_INPUT = {
+  draftId: UPDATE_SAVED_DRAFT_INPUT.draftId,
+  dryRun: external_exports.boolean().default(true).describe(
+    "Preview without sending by default; false submits the approved current revision once."
+  ),
+  approvedSha256: UPDATE_SAVED_DRAFT_INPUT.approvedSha256,
+  approvedUidValidity: UPDATE_SAVED_DRAFT_INPUT.approvedUidValidity
+};
+var SEND_SAVED_DRAFT_OUTPUT = {
+  status: external_exports.enum(["preview", "submitted", "partial", "submission_unknown", "not_submitted"]).optional(),
+  success: external_exports.boolean().optional(),
+  alreadyAttempted: external_exports.boolean().optional(),
+  draftId: external_exports.string().optional(),
+  uid: external_exports.number().optional(),
+  uidValidity: external_exports.string().optional(),
+  sha256: external_exports.string().optional(),
+  from: content2.from.optional(),
+  to: content2.to.optional(),
+  cc: content2.cc.optional(),
+  bcc: content2.bcc.optional(),
+  replyTo: external_exports.array(external_exports.string()).optional(),
+  subject: content2.subject.optional(),
+  body: content2.body.optional(),
+  isHtml: content2.isHtml.optional(),
+  htmlBody: content2.htmlBody,
+  attachments: content2.attachments.optional(),
+  messageId: external_exports.string().optional(),
+  error: external_exports.string().optional(),
+  deliveryUnknown: external_exports.boolean().optional(),
+  partial: external_exports.boolean().optional(),
+  accepted: external_exports.array(external_exports.string()).optional(),
+  rejected: external_exports.array(external_exports.string()).optional(),
+  sentCopy: external_exports.boolean().optional(),
+  sentCopyError: external_exports.string().optional(),
+  sentCopyAlreadyFiled: external_exports.boolean().optional(),
+  draftRemoved: external_exports.boolean().optional(),
+  draftCleanupStatus: external_exports.enum(["not_attempted", "verified", "unverified", "failed", "unknown"]).optional(),
+  draftRemovalError: external_exports.string().optional(),
+  draftRemovalVerification: external_exports.discriminatedUnion("verdict", [
+    external_exports.object({ verdict: external_exports.literal("verified"), how: external_exports.string() }),
+    external_exports.object({ verdict: external_exports.literal("unverified"), why: external_exports.string() })
+  ]).optional()
+};
+async function runSendSavedDraft(input2, send) {
+  const result = await send(input2);
+  if (result.status === "preview")
+    return successResponse(
+      "Current stored draft for approval; nothing sent.\n\n" + JSON.stringify(result, null, 2),
+      { ...result }
+    );
+  const notice = smtpDeliveryNotice(result);
+  const text = (notice || (result.status === "submitted" ? "SMTP accepted the complete approved recipient set." : result.error || "SMTP did not submit the draft.")) + " Sent-copy and draft cleanup are separate outcomes. Cleanup: " + result.draftCleanupStatus + (result.alreadyAttempted ? " This is the prior attempt's result; no submission or cleanup was repeated." : "");
+  if (result.status === "submission_unknown" || result.status === "not_submitted")
+    return errorResponse(text, { ...result });
+  return successResponse(text, { ...result });
+}
 var UPDATE_SAVED_DRAFT_OUTPUT = {
   ok: external_exports.boolean().optional(),
   status: external_exports.enum(["preview", "updated", "unchanged", "append_failed", "append_unknown", "cleanup_failed"]).optional(),
@@ -110786,6 +111333,14 @@ async function runDoctor(mailManager2) {
         // any failure that carried no message (issue #138). Never render that:
         // an unexplained failure is still worth naming, but as words.
         detail: h.ok ? `connected to ${h.host}` : `connection failed: ${h.error ?? "the health check reported no detail"}. Check the Keychain password and host/port.`
+      });
+    }
+    const fromErrors = listImapFromErrors();
+    if (fromErrors.length > 0) {
+      checks.push({
+        name: "IMAP sender address",
+        status: "warn",
+        detail: `${fromErrors.join(" ")} Threaded drafts for that account are refused until it is fixed or removed.`
       });
     }
   }
@@ -111264,6 +111819,7 @@ function withJsonSchema2020_12(transport2) {
 var TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
 var TOOL_MODES = ["full", "no_send", "read_only"];
 var SENDING_TOOLS = /* @__PURE__ */ new Set([
+  "send-saved-draft",
   "send-email",
   "send-serial-email",
   "reply-to-message",
@@ -112167,7 +112723,7 @@ ${list}${coverageBlock}`,
 registerTool(
   "list-messages",
   {
-    description: "Use when: browsing a mailbox's recent messages (optionally filtered by sender or unread-only) with pagination via limit/offset, and you need their ids.\nReturns: messages with id, date, subject, sender, mailbox and account (each text line names its mailbox and account when the results can come from more than one), and flagColor when flagged with an explicit color (plus partial-coverage diagnostics when some mailboxes were skipped).\nDo not use when: you have specific search criteria like subject/date/flags/flag color (use search-messages, which also supports filtering by flagColor) or already have an id and want the body (use get-message).\nLike search-messages, use this to obtain the ids that read/mark/delete/move and batch tools require.",
+    description: "Use when: browsing a mailbox's recent messages (optionally filtered by sender or unread-only) with pagination via limit/offset, and you need their ids.\nReturns: messages with id, date, subject, sender, mailbox and account (each text line names its mailbox and account when the results can come from more than one), and flagColor when flagged with an explicit color (plus partial-coverage diagnostics when some mailboxes were skipped). An IMAP listing stops at its deadline (APPLE_MAIL_MCP_SEARCH_DEADLINE_MS, default 45s) or when the request is cancelled, returning partial: true and timedOutMailboxes instead of holding later calls behind it.\nDo not use when: you have specific search criteria like subject/date/flags/flag color (use search-messages, which also supports filtering by flagColor) or already have an id and want the body (use get-message).\nLike search-messages, use this to obtain the ids that read/mark/delete/move and batch tools require.",
     inputSchema: {
       mailbox: external_exports.string().optional().describe("Mailbox to list messages from. Omit to list from all mailboxes."),
       account: external_exports.string().optional().describe("Account to list messages from"),
@@ -112180,27 +112736,39 @@ registerTool(
   },
   withErrorHandling(async ({ mailbox, account, limit = 50, offset = 0, from, unreadOnly }) => {
     if (shouldUseImap(account)) {
-      if (account !== void 0) {
-        const r = await imapListMessages({ mailbox, account, limit, offset, from, unreadOnly });
-        return successResponse(r.text, {
-          messages: r.messages,
-          count: r.count,
-          partial: r.partial,
-          failedMailboxes: r.failedMailboxes,
-          failedMailboxReasons: r.failedMailboxReasons,
-          omittedMessages: r.omittedMessages
+      const stop = createCallStop(currentCallTiming(), searchDeadlineMs());
+      const signal = stop.signal;
+      try {
+        if (account !== void 0) {
+          const r = await imapListMessages(
+            { mailbox, account, limit, offset, from, unreadOnly },
+            { signal }
+          );
+          return successResponse(r.text, {
+            messages: r.messages,
+            count: r.count,
+            partial: r.partial,
+            failedMailboxes: r.failedMailboxes,
+            failedMailboxReasons: r.failedMailboxReasons,
+            omittedMessages: r.omittedMessages,
+            ...r.timedOutMailboxes?.length ? { timedOutMailboxes: r.timedOutMailboxes, stoppedBy: r.stoppedBy } : {}
+          });
+        }
+        const fan = await fanOutImapMessages({ mailbox, limit, offset, from, unreadOnly }, "list", {
+          signal
         });
+        const { appleScriptOnly, listFailure } = appleScriptOnlyAccounts(resolveImapConfigs());
+        const apple = withAccountListFailure(
+          appleScanForAccounts(
+            appleScriptOnly,
+            (acctName) => mailManager.listMessagesWithDiagnostics(mailbox, acctName, limit, from, offset)
+          ),
+          listFailure
+        );
+        return mergedMessageResponse(fan, apple, limit, "listed", signal);
+      } finally {
+        stop.dispose();
       }
-      const fan = await fanOutImapMessages({ mailbox, limit, offset, from, unreadOnly }, "list");
-      const { appleScriptOnly, listFailure } = appleScriptOnlyAccounts(resolveImapConfigs());
-      const apple = withAccountListFailure(
-        appleScanForAccounts(
-          appleScriptOnly,
-          (acctName) => mailManager.listMessagesWithDiagnostics(mailbox, acctName, limit, from, offset)
-        ),
-        listFailure
-      );
-      return mergedMessageResponse(fan, apple, limit, "listed");
     }
     const { messages, diagnostics } = mailManager.listMessagesWithDiagnostics(
       mailbox,
@@ -112512,9 +113080,21 @@ registerTool(
   )
 );
 registerTool(
+  "send-saved-draft",
+  {
+    description: "Use when: previewing a current stored IMAP Drafts message, then submitting exactly its approved revision through a matching configured SMTP identity. dryRun defaults to true.\nReturns: full sender/To/Cc/Bcc/Reply-To, plain/HTML body and attachment preview with UIDVALIDITY/UID/MIME SHA-256; or explicit submitted/partial/submission_unknown/not_submitted status, accepted/rejected recipients and separate Sent-copy/cleanup results.\nDo not use when: the draft is non-IMAP, signed/encrypted, ambiguous, unpreviewable or lacks a matching IMAP/SMTP login. No AppleScript fallback.\nSafety: dryRun=false SENDS real email. Show the complete current preview and obtain explicit approval before passing its approvedSha256 and approvedUidValidity. Never retry a partial/unknown send or switch transport. Only full acknowledged acceptance permits revision-checked MOVE to Trash; MOVE support and unambiguous Trash are required for cleanup. Unverified cleanup is not confirmed removal. Repeated attempted revisions are guarded for this server process only; after restart reconcile with the provider before any retry. This tool, including preview, is disabled in no_send/read_only modes.",
+    inputSchema: SEND_SAVED_DRAFT_INPUT,
+    outputSchema: SEND_SAVED_DRAFT_OUTPUT
+  },
+  withErrorHandling(
+    (input2) => runSendSavedDraft(input2, (request) => mailManager.sendSavedDraft(request)),
+    "Error sending saved draft"
+  )
+);
+registerTool(
   "create-draft",
   {
-    description: "Use when: composing an email the user should review in Mail.app before sending \u2014 the safe default for any new message (to/cc/bcc are arrays, optional attachments). With inReplyTo/references the draft is threaded: it is composed by this server and filed over IMAP into the account's Drafts mailbox (Mail.app's AppleScript cannot set those headers), so an IMAP account is required.\nReturns: a confirmation that the draft was created, with recipients and attachment count; for a threaded draft also its Drafts mailbox, account and Message-ID (transport: imap).\nDo not use when: the user has already confirmed they want it sent now (use send-email), or is replying to an existing message (use reply-to-message with send=false \u2014 it derives recipients, threading and the quote and takes attachments).\nSafety: low risk \u2014 creates a draft only and sends nothing; the user must open Mail.app and send it themselves.",
+    description: "Use when: composing an email the user should review in Mail.app before sending \u2014 the safe default for any new message (to/cc/bcc are arrays, optional attachments). With inReplyTo/references the draft is threaded: it is composed by this server and filed over IMAP into the account's Drafts mailbox (Mail.app's AppleScript cannot set those headers), so an IMAP account is required.\nReturns: a confirmation that the draft was created, with recipients and attachment count; for a threaded draft also its Drafts mailbox, account and Message-ID (transport: imap).\nDo not use when: the user has already confirmed they want it sent now (use send-email), or is replying to an existing message (use reply-to-message with send=false \u2014 it derives recipients, threading and the quote and takes attachments).\nSafety: creates a draft only and sends nothing. The user can review/send in Mail.app, or use send-saved-draft with a fresh stored preview and explicit approval when matching IMAP/SMTP is configured.",
     inputSchema: {
       to: external_exports.array(external_exports.string()).min(1, "At least one recipient is required"),
       subject: external_exports.string().min(1, "Subject is required"),

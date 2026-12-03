@@ -48,7 +48,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/punycode/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/punycode/index.js
 function error(type) {
   throw new RangeError(errors[type]);
 }
@@ -94,7 +94,7 @@ function ucs2decode(string) {
 }
 var maxInt, base, tMin, tMax, skew, damp, initialBias, initialN, delimiter, regexPunycode, regexNonASCII, regexSeparators, errors, baseMinusTMin, floor, stringFromCharCode, basicToDigit, digitToBasic, adapt, decode, encode, toUnicode, toASCII;
 var init_punycode = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/punycode/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/punycode/index.js"() {
     maxInt = 2147483647;
     base = 36;
     tMin = 1;
@@ -265,7 +265,7 @@ var init_punycode = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/url.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/url.js
 import net from "node:net";
 import urllib from "node:url";
 function stripSurroundingWhitespace(input) {
@@ -329,7 +329,7 @@ function normalizeHostname(raw, href) {
 }
 var SLASHLESS_AUTHORITY, LEGACY_TRIM, AUTHORITY, FORBIDDEN_HOST_CHARS, CONTROL_CHARS, parse, resolve;
 var init_url = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/url.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/url.js"() {
     init_punycode();
     SLASHLESS_AUTHORITY = /^([a-zA-Z][a-zA-Z0-9+.-]*:)(?!\/\/)([\s\S]+)$/;
     LEGACY_TRIM = /^[\x00-\x20\u00a0\ufeff]+/;
@@ -404,11 +404,11 @@ var init_url = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/fetch/cookies.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/cookies.js
 import net2 from "node:net";
 var SESSION_TIMEOUT, Cookies, cookies_default;
 var init_cookies = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/fetch/cookies.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/cookies.js"() {
     init_url();
     SESSION_TIMEOUT = 1800;
     Cookies = class {
@@ -446,6 +446,9 @@ var init_cookies = __esm({
         }
         if (!cookie.expires) {
           cookie.expires = new Date(Date.now() + (Number(this.options.sessionTimeout || SESSION_TIMEOUT) || SESSION_TIMEOUT) * 1e3);
+        }
+        if (urlparts.protocol !== "https:" && (cookie.secure || this.cookies.some((stored) => stored.secure && this.compare(stored, cookie)))) {
+          return false;
         }
         return this.add(cookie);
       }
@@ -487,6 +490,7 @@ var init_cookies = __esm({
       parse(cookieStr) {
         const cookie = {};
         let hasNameValue = false;
+        let hasMaxAge = false;
         (cookieStr || "").toString().split(";").forEach((cookiePart) => {
           if (!cookiePart.trim()) {
             return;
@@ -506,7 +510,7 @@ var init_cookies = __esm({
           switch (name2.toLowerCase()) {
             case "expires": {
               const expires = new Date(value);
-              if (expires.toString() !== "Invalid Date") {
+              if (expires.toString() !== "Invalid Date" && !hasMaxAge) {
                 cookie.expires = expires;
               }
               break;
@@ -523,6 +527,7 @@ var init_cookies = __esm({
               break;
             case "max-age":
               cookie.expires = new Date(Date.now() + (Number(value) || 0) * 1e3);
+              hasMaxAge = true;
               break;
             case "secure":
               cookie.secure = true;
@@ -582,14 +587,16 @@ var init_cookies = __esm({
         return true;
       }
       /**
-       * Checks if two cookie objects are the same
+       * Checks if two cookie objects are the same cookie. A cookie is identified by its
+       * name, domain and path (RFC 6265 section 5.3), the Secure and HttpOnly flags are
+       * attributes of the stored cookie that an update replaces
        *
        * @param a Cookie to check against
        * @param b Cookie to check against
        * @returns True, if the cookies are the same
        */
       compare(a, b) {
-        return a.name === b.name && a.path === b.path && a.domain === b.domain && a.secure === b.secure && a.httponly === b.httponly;
+        return a.name === b.name && a.path === b.path && a.domain === b.domain;
       }
       /**
        * Checks if a cookie is expired
@@ -622,20 +629,20 @@ var init_cookies = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/package-info.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/package-info.js
 var name, version, homepage;
 var init_package_info = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/package-info.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/package-info.js"() {
     name = "nodemailer";
-    version = "10.5.0";
+    version = "10.6.1";
     homepage = "https://nodemailer.com/";
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/errors.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/errors.js
 var ECONNECTION, ETIMEDOUT, ESOCKET, EENVELOPE, EMESSAGE, EOTP, ESTREAM, EABORT, ENOAUTH, EOAUTH2, EMAXLIMIT, EMAXRECIPIENTS, ESENDMAIL, ESES, ECONFIG, EPROXY, EFILEACCESS, EURLACCESS, EFETCH, createAbortError, isTransientError, isPermanentResponseCode, ERR_ACCESS_DENIED;
 var init_errors = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/errors.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/errors.js"() {
     ECONNECTION = "ECONNECTION";
     ETIMEDOUT = "ETIMEDOUT";
     ESOCKET = "ESOCKET";
@@ -667,10 +674,10 @@ var init_errors = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/objects.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/objects.js
 var isProtoKey, copyOwnKeys;
 var init_objects = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/objects.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/objects.js"() {
     isProtoKey = (key) => key === "__proto__";
     copyOwnKeys = (target, source, skip) => {
       Object.keys(source || {}).forEach((key) => {
@@ -684,7 +691,7 @@ var init_objects = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/fetch/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/index.js
 import http from "node:http";
 import https from "node:https";
 import zlib from "node:zlib";
@@ -964,7 +971,7 @@ function nmfetch(url, options) {
 }
 var MAX_REDIRECTS, DEFAULT_TIMEOUT, DEFAULT_MAX_TIME, DEFAULT_MAX_BYTES, TLS_OPTION_KEYS, fetch_default;
 var init_fetch = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/fetch/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/index.js"() {
     init_url();
     init_cookies();
     init_package_info();
@@ -1004,7 +1011,7 @@ var init_fetch = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/index.js
 import util from "node:util";
 import fs from "node:fs";
 import dns from "node:dns";
@@ -1204,7 +1211,7 @@ function normalizeDomain(domain, toUnicode2) {
 }
 var DNS_TTL, CACHE_CLEANUP_INTERVAL, MAX_CACHE_SIZE, lastCacheCleanup, networkInterfaces, networkInterfacesRead, _readNetworkInterfaces, isFamilySupported, resolve2, dnsCache, formatDNSValue, resolveHostname, parseConnectionUrl, _logFunc, getLogger, callbackPromise, parseDataURI, assign, encodeXText, streamErrors, URL_PARSER_UNSAFE, MAX_DOMAIN_LENGTH, MAX_LABEL_LENGTH;
 var init_shared = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/shared/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/index.js"() {
     init_url();
     init_fetch();
     init_errors();
@@ -1620,7 +1627,7 @@ var init_shared = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js
 import path from "node:path";
 function detectMimeType(filename) {
   if (!filename) {
@@ -1657,7 +1664,7 @@ function detectExtension(mimeType) {
 }
 var defaultMimeType, defaultExtension, mimeTypes, extensions;
 var init_mime_types = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js"() {
     defaultMimeType = "application/octet-stream";
     defaultExtension = "bin";
     mimeTypes = /* @__PURE__ */ new Map([
@@ -3713,7 +3720,7 @@ var init_mime_types = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/base64/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/base64/index.js
 import { Transform } from "node:stream";
 function encode2(buffer) {
   if (typeof buffer === "string") {
@@ -3748,7 +3755,7 @@ function wrapBuffer(src, lineLength, final) {
 }
 var Encoder;
 var init_base64 = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/base64/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/base64/index.js"() {
     Encoder = class extends Transform {
       constructor(options) {
         super();
@@ -3814,7 +3821,7 @@ var init_base64 = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/qp/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/qp/index.js
 import { Transform as Transform2 } from "node:stream";
 function encode3(buffer) {
   return encodeBytes(typeof buffer === "string" ? Buffer.from(buffer, "utf-8") : buffer);
@@ -3919,7 +3926,7 @@ function checkRanges(nr, ranges) {
 }
 var MIN_LINE_LENGTH, QP_RANGES, QP_LITERAL, HEX_DIGITS, isWhitespace, ENCODE_SLICE_SIZE, Encoder2;
 var init_qp = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/qp/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/qp/index.js"() {
     MIN_LINE_LENGTH = 4;
     QP_RANGES = [
       [9],
@@ -4023,7 +4030,7 @@ var init_qp = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-funcs/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/index.js
 function isPlainText(value, isParam) {
   const re = isParam ? /[\x00-\x1f\x7f"\u0080-\uFFFF]/ : /[\x00-\x08\x0b\x0c\x0e-\x1f\u0080-\uFFFF]/;
   return typeof value === "string" && !re.test(value);
@@ -4546,7 +4553,7 @@ function safeEncodeURIComponent(str2) {
 }
 var VALID_ENCODED_WORD, LENIENT_ENCODED_WORD, TOKEN;
 var init_mime_funcs = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-funcs/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/index.js"() {
     init_base64();
     init_qp();
     init_mime_types();
@@ -4557,7 +4564,7 @@ var init_mime_funcs = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/addressparser/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/addressparser/index.js
 function _domainAt(address) {
   const literal = address.charAt(address.length - 1) === "]" ? DOMAIN_LITERAL_TAIL.exec(address) : null;
   return literal ? address.length - literal[1].length - 1 : address.lastIndexOf("@");
@@ -5086,7 +5093,7 @@ function addressparser(str2, options) {
 }
 var TOKEN_OPERATOR, TOKEN_NO_BREAK, TOKEN_DIRTY, TOKEN_ESCAPES, TOKEN_STARTS_ESCAPED, TokenList, DOMAIN_LITERAL_TAIL, HAS_WHITESPACE, QUOTED_LOCAL_ADDR, ADDR_SPEC, LITERAL_ADDR_SPEC, QUOTED_LOCAL_DOMAIN, LOOSE_ADDR_SPEC, LOOSE_TEXT_ADDR, LEADING_QUOTED_STRING, ASCII_ATEXT, Tokenizer, addressparser_default;
 var init_addressparser = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/addressparser/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/addressparser/index.js"() {
     TOKEN_OPERATOR = 1;
     TOKEN_NO_BREAK = 2;
     TOKEN_DIRTY = 4;
@@ -5453,11 +5460,11 @@ var init_addressparser = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/last-newline.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/last-newline.js
 import { Transform as Transform3 } from "node:stream";
 var LastNewline;
 var init_last_newline = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/last-newline.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/last-newline.js"() {
     LastNewline = class extends Transform3 {
       constructor() {
         super();
@@ -5487,11 +5494,11 @@ var init_last_newline = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/le-windows.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-windows.js
 import { Transform as Transform4 } from "node:stream";
 var LeWindows;
 var init_le_windows = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/le-windows.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-windows.js"() {
     LeWindows = class extends Transform4 {
       constructor(options) {
         super(options);
@@ -5529,11 +5536,11 @@ var init_le_windows = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/le-unix.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-unix.js
 import { Transform as Transform5 } from "node:stream";
 var LeUnix;
 var init_le_unix = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/le-unix.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-unix.js"() {
     LeUnix = class extends Transform5 {
       constructor(options) {
         super(options);
@@ -5564,7 +5571,7 @@ var init_le_unix = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/index.js
 import crypto from "node:crypto";
 import fs2 from "node:fs";
 import { PassThrough as PassThrough2, finished as finished2, pipeline } from "node:stream";
@@ -5595,7 +5602,7 @@ function _stripBoundaryControls(value) {
 }
 var FORMATTED_HEADERS, ATEXT, DOT_ATOM, QUOTED_STRING, PLAIN_ADDRESS, DOMAIN_LITERAL_TAIL2, PIPELINE_NOOP, MimeNode, mime_node_default;
 var init_mime_node = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mime-node/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/index.js"() {
     init_shared();
     init_mime_funcs();
     init_qp();
@@ -6804,7 +6811,7 @@ var init_mime_node = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mail-composer/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mail-composer/index.js
 function isContentObject(value) {
   const content2 = value;
   return typeof value === "object" && !!(content2.content || content2.path || content2.href || content2.raw);
@@ -6863,7 +6870,7 @@ function otpError(message) {
 }
 var MailComposer, mail_composer_default;
 var init_mail_composer = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mail-composer/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mail-composer/index.js"() {
     init_mime_node();
     init_mime_funcs();
     init_errors();
@@ -7354,7 +7361,7 @@ var init_mail_composer = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/message-parser.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/message-parser.js
 import { Transform as Transform6 } from "node:stream";
 function _trimFieldName(str2) {
   let start = 0;
@@ -7369,7 +7376,7 @@ function _trimFieldName(str2) {
 }
 var MessageParser, message_parser_default;
 var init_message_parser = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/message-parser.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/message-parser.js"() {
     MessageParser = class extends Transform6 {
       constructor(options) {
         super(options);
@@ -7497,12 +7504,12 @@ var init_message_parser = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js
 import { Transform as Transform7 } from "node:stream";
 import crypto2 from "node:crypto";
 var CHAR_CR, CHAR_LF, CHAR_SPACE, CHAR_TAB, CRLF, EMPTY_LINES, RelaxedBody, relaxed_body_default;
 var init_relaxed_body = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js"() {
     CHAR_CR = 13;
     CHAR_LF = 10;
     CHAR_SPACE = 32;
@@ -7624,7 +7631,7 @@ var init_relaxed_body = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/sign.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/sign.js
 import crypto3 from "node:crypto";
 function unsupportedHashAlgoError(hashAlgo) {
   const err = new Error('Unsupported DKIM hash algorithm "' + hashAlgo + '"');
@@ -7633,7 +7640,7 @@ function unsupportedHashAlgoError(hashAlgo) {
 }
 function sign(headers2, hashAlgo, bodyHash, options) {
   options = options || {};
-  const defaultFieldNames = "From:Sender:Reply-To:Subject:Date:Message-ID:To:Cc:MIME-Version:Content-Type:Content-Transfer-Encoding:Content-ID:Content-Description:Resent-Date:Resent-From:Resent-Sender:Resent-To:Resent-Cc:Resent-Message-ID:In-Reply-To:References:List-Id:List-Help:List-Unsubscribe:List-Subscribe:List-Post:List-Owner:List-Archive:OTP-Token";
+  const defaultFieldNames = "From:Sender:Reply-To:Subject:Date:Message-ID:To:Cc:MIME-Version:Content-Type:Content-Transfer-Encoding:Content-ID:Content-Description:Resent-Date:Resent-From:Resent-Sender:Resent-To:Resent-Cc:Resent-Message-ID:In-Reply-To:References:List-Id:List-Help:List-Unsubscribe:List-Unsubscribe-Post:List-Subscribe:List-Post:List-Owner:List-Archive:OTP-Token";
   const fieldNames = options.headerFieldNames || defaultFieldNames;
   const canonicalizedHeaderData = relaxedHeaders(headers2, fieldNames, options.skipFields);
   const dkimHeader = generateDKIMHeader(options.domainName, options.keySelector, canonicalizedHeaderData.fieldNames, hashAlgo, bodyHash);
@@ -7701,7 +7708,7 @@ function relaxedHeaderLine(line) {
 }
 var sign_default;
 var init_sign = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/sign.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/sign.js"() {
     init_shared();
     init_mime_funcs();
     init_errors();
@@ -7711,14 +7718,14 @@ var init_sign = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/index.js
 import { PassThrough as PassThrough3 } from "node:stream";
 import fs3 from "node:fs";
 import path2 from "node:path";
 import crypto4 from "node:crypto";
 var DKIM_ALGO, MAX_MESSAGE_SIZE, DKIMSigner, DKIM, dkim_default;
 var init_dkim = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/dkim/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/index.js"() {
     init_message_parser();
     init_relaxed_body();
     init_sign();
@@ -7935,7 +7942,7 @@ var init_dkim = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js
 import net5 from "node:net";
 import tls from "node:tls";
 function httpProxyClient(proxyUrl, destinationPort, destinationHost, tlsOptions, callback) {
@@ -8065,7 +8072,7 @@ function httpProxyClient(proxyUrl, destinationPort, destinationHost, tlsOptions,
 }
 var MAX_RESPONSE_HEADER_BYTES, unbracket, http_proxy_client_default;
 var init_http_proxy_client = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js"() {
     init_url();
     init_errors();
     MAX_RESPONSE_HEADER_BYTES = 64 * 1024;
@@ -8074,10 +8081,10 @@ var init_http_proxy_client = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mailer/mail-message.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/mail-message.js
 var hasOwn, MailMessage;
 var init_mail_message = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mailer/mail-message.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/mail-message.js"() {
     init_shared();
     init_mime_node();
     init_mime_funcs();
@@ -8356,7 +8363,7 @@ var init_mail_message = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mailer/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/index.js
 import { EventEmitter } from "node:events";
 import util2 from "node:util";
 import net6 from "node:net";
@@ -8367,7 +8374,7 @@ function isAbortSignal(value) {
 }
 var DEFAULT_MAX_RECIPIENTS, Mail, mailer_default;
 var init_mailer = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/mailer/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/index.js"() {
     init_shared();
     init_mime_types();
     init_mail_composer();
@@ -8762,11 +8769,11 @@ var init_mailer = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js
 import { Transform as Transform8 } from "node:stream";
 var INSERT_LF, INSERT_LF_DOT, INSERT_CR, INSERT_DOT, DataStream;
 var init_data_stream = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js"() {
     INSERT_LF = Buffer.from("\n");
     INSERT_LF_DOT = Buffer.from("\n.");
     INSERT_CR = Buffer.from("\r");
@@ -8853,7 +8860,7 @@ var init_data_stream = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js
 function sesRegion(host) {
   const labels = host.toLowerCase().replace(/\.$/, "").split(".");
   const domain = labels.slice(-2).join(".");
@@ -8879,14 +8886,14 @@ function parseServerMessageId(response, host) {
 }
 var OUTLOOK_REPLY, SES_REPLY, AWS_REGION;
 var init_server_message_id = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js"() {
     OUTLOOK_REPLY = /^250 2\.0\.0 OK (<[^<>\s]+\.prod\.outlook\.com>)/i;
     SES_REPLY = /^250 Ok ([0-9a-f]+(?:-[0-9a-f]+)+)$/i;
     AWS_REGION = /^[a-z]{2}(?:-[a-z]+)+-\d+$/;
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/index.js
 import { EventEmitter as EventEmitter2 } from "node:events";
 import net7 from "node:net";
 import tls2 from "node:tls";
@@ -8928,7 +8935,7 @@ function maskAuthCommand(cmd) {
 }
 var CONNECTION_TIMEOUT, SOCKET_TIMEOUT, GREETING_TIMEOUT, DNS_TIMEOUT, CLOSE_TIMEOUT, KEEPALIVE_DELAY, TEARDOWN_NOOP, MAX_RESPONSE_SIZE, SMTPConnection, smtp_connection_default;
 var init_smtp_connection = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-connection/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/index.js"() {
     init_package_info();
     init_data_stream();
     init_shared();
@@ -9222,11 +9229,13 @@ var init_smtp_connection = __esm({
           return;
         }
         this._closing = true;
-        const closeMethod = this.stage === "init" ? "destroy" : "end";
+        const configuredCloseTimeout = this.options.socketCloseTimeout;
+        const socketCloseTimeout = typeof configuredCloseTimeout === "number" && Number.isFinite(configuredCloseTimeout) && configuredCloseTimeout >= 0 ? configuredCloseTimeout : CLOSE_TIMEOUT;
+        const closeMethod = this.stage === "init" || socketCloseTimeout === 0 ? "destroy" : "end";
         this.logger.debug({
           tnx: "smtp"
         }, 'Closing connection to the server using "%s"', closeMethod);
-        const socket = this._socket && this._socket.socket || this._socket;
+        const socket = this._socket;
         if (this._currentDataStream) {
           try {
             this._currentDataStream.unpipe(this._socket);
@@ -9255,7 +9264,7 @@ var init_smtp_connection = __esm({
             socket.on("error", TEARDOWN_NOOP);
             socket[closeMethod]();
             if (closeMethod === "end") {
-              const closeTimer = setTimeout(() => socket.destroy(), CLOSE_TIMEOUT);
+              const closeTimer = setTimeout(() => socket.destroy(), socketCloseTimeout);
               if (typeof closeTimer.unref === "function") {
                 closeTimer.unref();
               }
@@ -10634,12 +10643,12 @@ var init_smtp_connection = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/xoauth2/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/xoauth2/index.js
 import { Stream } from "node:stream";
 import crypto7 from "node:crypto";
 var XOAuth2, xoauth2_default;
 var init_xoauth2 = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/xoauth2/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/xoauth2/index.js"() {
     init_fetch();
     init_shared();
     init_errors();
@@ -10973,11 +10982,11 @@ var init_xoauth2 = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js
 import { EventEmitter as EventEmitter3 } from "node:events";
 var PoolResource;
 var init_pool_resource = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js"() {
     init_smtp_connection();
     init_shared();
     init_xoauth2();
@@ -11279,10 +11288,10 @@ var init_pool_resource = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/well-known/services.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/services.js
 var services;
 var init_services = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/well-known/services.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/services.js"() {
     services = {
       "126": {
         "description": "126 Mail (NetEase)",
@@ -11744,6 +11753,12 @@ var init_services = __esm({
         "host": "smtp-relay.brevo.com",
         "port": 587
       },
+      "Sendora": {
+        "description": "Sendora",
+        "host": "smtp.sendora.se",
+        "port": 465,
+        "secure": true
+      },
       "SendPulse": {
         "description": "SendPulse",
         "host": "smtp-pulse.com",
@@ -11977,7 +11992,7 @@ var init_services = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/well-known/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/index.js
 function normalizeKey(key) {
   return key.replace(/[^a-zA-Z0-9.-]/g, "").toLowerCase();
 }
@@ -11996,7 +12011,7 @@ function wellKnown(key) {
 }
 var normalized;
 var init_well_known = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/well-known/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/index.js"() {
     init_services();
     normalized = {};
     Object.keys(services).forEach((key) => {
@@ -12013,11 +12028,11 @@ var init_well_known = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-pool/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/index.js
 import { EventEmitter as EventEmitter4 } from "node:events";
 var REQUEUE_BASE_DELAY, REQUEUE_MAX_DELAY, SMTPPool, smtp_pool_default;
 var init_smtp_pool = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-pool/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/index.js"() {
     init_pool_resource();
     init_smtp_connection();
     init_well_known();
@@ -12583,11 +12598,11 @@ var init_smtp_pool = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-transport/index.js
 import { EventEmitter as EventEmitter5 } from "node:events";
 var MESSAGE_AUTH_KEYS, SMTPTransport, smtp_transport_default;
 var init_smtp_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/smtp-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-transport/index.js"() {
     init_smtp_connection();
     init_well_known();
     init_shared();
@@ -12927,12 +12942,12 @@ var init_smtp_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/sendmail-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/sendmail-transport/index.js
 import { spawn } from "node:child_process";
 import { pipeline as pipeline2 } from "node:stream";
 var STDIN_ERROR_EXIT_WAIT, SendmailTransport, sendmail_transport_default;
 var init_sendmail_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/sendmail-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/sendmail-transport/index.js"() {
     init_package_info();
     init_shared();
     init_errors();
@@ -13101,10 +13116,10 @@ var init_sendmail_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/stream-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/stream-transport/index.js
 var StreamTransport, stream_transport_default;
 var init_stream_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/stream-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/stream-transport/index.js"() {
     init_package_info();
     init_shared();
     init_le_windows();
@@ -13198,10 +13213,10 @@ var init_stream_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/json-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/json-transport/index.js
 var JSONTransport, json_transport_default;
 var init_json_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/json-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/json-transport/index.js"() {
     init_package_info();
     init_shared();
     JSONTransport = class {
@@ -13258,7 +13273,7 @@ var init_json_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/ses-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/ses-transport/index.js
 import EventEmitter6 from "node:events";
 function tagSesError(err) {
   if (err && typeof err === "object" && !err.code) {
@@ -13268,7 +13283,7 @@ function tagSesError(err) {
 }
 var SESTransport, ses_transport_default;
 var init_ses_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/ses-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/ses-transport/index.js"() {
     init_package_info();
     init_shared();
     init_errors();
@@ -13450,7 +13465,7 @@ var init_ses_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/nodemailer.js
+// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/nodemailer.js
 function createTransport(transporter, defaults) {
   let options;
   if (
@@ -13573,7 +13588,7 @@ function getTestMessageUrl(info) {
 }
 var etherealApi, etherealWeb, etherealApiKey, etherealCache, testAccount, nodemailer, nodemailer_default;
 var init_nodemailer = __esm({
-  "node_modules/.pnpm/nodemailer@10.5.0/node_modules/nodemailer/dist/esm/nodemailer.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/nodemailer.js"() {
     init_mailer();
     init_shared();
     init_smtp_pool();
@@ -60198,12 +60213,14 @@ __export(imapClient_exports, {
   imapRenameMailbox: () => imapRenameMailbox,
   imapSearchMessages: () => imapSearchMessages,
   imapThread: () => imapThread,
+  imapTrashSavedDraft: () => imapTrashSavedDraft,
   imapUnflagMessage: () => imapUnflagMessage,
   imapUnreadCount: () => imapUnreadCount,
   imapUpdateSavedDraft: () => imapUpdateSavedDraft,
   isGmailHost: () => isGmailHost,
   isImapAccount: () => isImapAccount,
   listImapAccountLabels: () => listImapAccountLabels,
+  listImapFromErrors: () => listImapFromErrors,
   mailFlagBitsFor: () => mailFlagBitsFor,
   mailFlagColorIndex: () => mailFlagColorIndex,
   matchMailbox: () => matchMailbox,
@@ -60257,6 +60274,19 @@ function depsForAccount(account, deps) {
 function depsForMessageRef(ref, deps) {
   return depsForAccount(ref.account, deps);
 }
+function parseImapFrom(value, where) {
+  if (value === void 0 || value === null) return {};
+  if (typeof value !== "string") return { fromError: `${where}: "from" must be a string.` };
+  const trimmed = value.trim();
+  if (!trimmed) return {};
+  const bad = { fromError: `${where}: "from" must be one email address, got "${trimmed}".` };
+  if (/[\r\n\0]/.test(trimmed)) return bad;
+  const parsed = addressparser_default(trimmed);
+  if (parsed.length !== 1 || !("address" in parsed[0])) return bad;
+  const address = parsed[0].address?.trim() ?? "";
+  if (!/^[^\s@]+@[^\s@]+$/.test(address)) return bad;
+  return { from: trimmed };
+}
 function isTruthySetting(value) {
   return /^(1|true|yes|on)$/i.test(value?.trim() ?? "");
 }
@@ -60281,7 +60311,8 @@ function listImapAccountSpecs(env = process.env) {
       port: env[IMAP_ENV.port] ? Number.parseInt(env[IMAP_ENV.port], 10) : 993,
       password: env[IMAP_ENV.password],
       keychainService: env[IMAP_ENV.keychainService]?.trim(),
-      keychainAccount: env[IMAP_ENV.keychainAccount]?.trim()
+      keychainAccount: env[IMAP_ENV.keychainAccount]?.trim(),
+      ...parseImapFrom(env[IMAP_ENV.from], IMAP_ENV.from)
     };
     specs.push(legacy);
     seen.add(imapIdentityKey(legacy));
@@ -60316,7 +60347,8 @@ function listImapAccountSpecs(env = process.env) {
             password: str(a.password),
             keychainService: str(a.keychainService),
             keychainAccount: str(a.keychainAccount),
-            tlsCaFile: str(a.tlsCaFile)
+            tlsCaFile: str(a.tlsCaFile),
+            ...parseImapFrom(a.from, `${IMAP_ENV.accounts} entry "${label}"`)
           });
         }
       }
@@ -60847,14 +60879,44 @@ async function fetchMailboxMatches(client, path3, criteria, page, colorIndex) {
   }
 }
 async function run(args, listMode, deps) {
+  const scoped = { ...deps, account: deps.account ?? args.account };
+  try {
+    return await runOnClient(args, listMode, scoped);
+  } catch (error2) {
+    if (!(error2 instanceof ImapCallStopped)) throw error2;
+    const where = args.mailbox ?? (listMode ? "INBOX" : "*");
+    const timedOutMailboxes = [where];
+    const label = scoped.config?.accountLabel ?? scoped.account ?? "default";
+    return {
+      text: `No messages ${listMode ? "listed" : "matched"} via IMAP (account ${label}): the IMAP server did not answer before the call stopped.` + stoppedNote(timedOutMailboxes, deps.signal),
+      messages: [],
+      count: 0,
+      partial: true,
+      failedMailboxes: [],
+      failedMailboxReasons: {},
+      omittedMessages: [],
+      timedOutMailboxes,
+      stoppedBy: stoppedByDeadline(deps.signal) ? "deadline" : "cancelled"
+    };
+  }
+}
+async function stepOrStop(work, client, cfg, deps) {
+  const outcome = await raceStop(work, deps.signal);
+  if (outcome === STOPPED) {
+    abandonClient(client, cfg, deps);
+    throw new ImapCallStopped();
+  }
+  return outcome;
+}
+async function runOnClient(args, listMode, deps) {
   return useClient(
-    { ...deps, account: deps.account ?? args.account },
+    deps,
     async (client, cfg) => {
       const unscopedSearch = !listMode && !args.mailbox;
       let paths;
       let allMailboxCount = 0;
       if (unscopedSearch) {
-        const listed = await client.list();
+        const listed = await stepOrStop(client.list(), client, cfg, deps);
         const selectable = listed.filter((mailbox) => !hasMailboxFlag(mailbox, "\\Noselect"));
         const allMailbox = selectable.find(
           (mailbox) => mailbox.specialUse?.toLowerCase() === "\\all"
@@ -60865,7 +60927,14 @@ async function run(args, listMode, deps) {
           throw new Error(`No selectable IMAP mailboxes found for account ${cfg.accountLabel}.`);
         }
       } else {
-        paths = [await resolveMailboxPath(client, args.mailbox, listMode ? "list" : "search")];
+        paths = [
+          await stepOrStop(
+            resolveMailboxPath(client, args.mailbox, listMode ? "list" : "search"),
+            client,
+            cfg,
+            deps
+          )
+        ];
       }
       const limit = args.limit ?? 50;
       const offset = args.offset ?? 0;
@@ -61143,30 +61212,58 @@ function scheduleIdleClose(key) {
   e.idle = setTimeout(() => void dropPool(key), ms);
   e.idle.unref?.();
 }
-async function acquirePooled(cfg) {
+function forgetPooled(key, client) {
+  const entry = pools.get(key);
+  if (entry && entry.client === client) {
+    if (entry.idle) clearTimeout(entry.idle);
+    pools.delete(key);
+  }
+  try {
+    client.close?.();
+  } catch {
+  }
+}
+async function acquirePooled(cfg, signal) {
+  if (signal?.aborted) throw new ImapCallStopped();
   const key = poolKey(cfg);
   const existing = pools.get(key);
   if (existing) {
     if (existing.idle) clearTimeout(existing.idle);
+    let alive;
     try {
-      await existing.client.noop();
-      return existing.client;
+      alive = await raceStop(existing.client.noop(), signal);
     } catch {
       await dropPool(key);
     }
+    if (alive === STOPPED) {
+      forgetPooled(key, existing.client);
+      throw new ImapCallStopped();
+    }
+    if (pools.get(key) === existing) return existing.client;
   }
   const inFlight = connecting.get(key);
   if (inFlight) return inFlight;
+  const self = {};
   const p = (async () => {
-    const client = await poolConnect(cfg);
+    const client = await (signal ? poolConnect(cfg, signal) : poolConnect(cfg));
+    if (connecting.get(key) !== self.p) {
+      client.close?.();
+      throw new ImapCallStopped();
+    }
     pools.set(key, { client });
     return client;
   })();
+  self.p = p;
   connecting.set(key, p);
+  const onStop = () => {
+    if (connecting.get(key) === p) connecting.delete(key);
+  };
+  signal?.addEventListener("abort", onStop, { once: true });
   try {
     return await p;
   } finally {
-    connecting.delete(key);
+    signal?.removeEventListener("abort", onStop);
+    if (connecting.get(key) === p) connecting.delete(key);
   }
 }
 async function imapHealthCheck(deps = {}) {
@@ -61202,8 +61299,9 @@ async function __resetPool() {
 }
 async function useClient(deps, fn, retryOnDrop = false) {
   const cfg = deps.config ?? resolveImapConfig(process.env, deps.account);
+  const signal = deps.signal;
   if (deps.connect) {
-    const client = await deps.connect(cfg);
+    const client = await (signal ? deps.connect(cfg, signal) : deps.connect(cfg));
     try {
       return await fn(client, cfg);
     } finally {
@@ -61212,15 +61310,21 @@ async function useClient(deps, fn, retryOnDrop = false) {
     }
   }
   const key = poolKey(cfg);
+  const acquire = async () => {
+    const got = await raceStop(acquirePooled(cfg, signal), signal);
+    if (got === STOPPED) throw new ImapCallStopped();
+    return got;
+  };
   try {
-    const client = await acquirePooled(cfg);
+    const client = await acquire();
     const r = await fn(client, cfg);
     scheduleIdleClose(key);
     return r;
   } catch (e) {
+    if (e instanceof ImapCallStopped || signal?.aborted) throw e;
     await dropPool(key);
     if (retryOnDrop) {
-      const client = await acquirePooled(cfg);
+      const client = await acquire();
       try {
         const r = await fn(client, cfg);
         scheduleIdleClose(key);
@@ -61428,7 +61532,15 @@ function resolveDraftImapAccount(account, smtpUser, env = process.env) {
       );
     }
   }
-  return { label: spec.accountLabel, user: spec.user };
+  if (spec.fromError) throw new Error(spec.fromError);
+  return {
+    label: spec.accountLabel,
+    user: spec.user,
+    ...spec.from ? { from: spec.from } : {}
+  };
+}
+function listImapFromErrors(env = process.env) {
+  return listImapAccountSpecs(env).flatMap((s) => s.fromError ? [s.fromError] : []);
 }
 async function imapAppendDraft(account, raw, deps = {}) {
   return withClient({ ...deps, account: deps.account ?? account }, async (client, cfg) => {
@@ -61674,9 +61786,24 @@ async function imapGetMessageSource(id, deps = {}) {
 async function imapGetMessageRfc822(id, opts = {}, deps = {}) {
   const ref = decodeImapId(id);
   if (!ref) return { success: false, error: `Not an IMAP message id: "${id}".` };
+  if (opts.requireDraftMailbox && (!ref.account || !ref.path || !Number.isSafeInteger(ref.uid) || ref.uid < 1 || ref.uid > 4294967295))
+    return { success: false, error: "A complete stored Drafts identity is required." };
+  if (opts.requireDraftMailbox && !deps.config && listImapAccountSpecs().filter((spec) => specMatchesSelector(spec, ref.account)).length !== 1)
+    return {
+      success: false,
+      error: "Draft account is absent or ambiguous; no fallback is permitted."
+    };
   const requested = Math.floor(opts.maxBytes ?? MAX_RFC822_INLINE_BYTES);
   const limit = Math.min(Math.max(1, requested), MAX_RFC822_FILE_BYTES);
-  return withClient(depsForMessageRef(ref, deps), async (client) => {
+  return withClient(depsForMessageRef(ref, deps), async (client, cfg) => {
+    if (opts.requireDraftMailbox) {
+      const boxes = (await client.list()).filter(
+        (box) => !box.flags?.has("\\Noselect") && (box.specialUse?.toLowerCase() === "\\drafts" || box.flags?.has("\\Drafts"))
+      );
+      if (boxes.length !== 1 || boxes[0].path !== ref.path) {
+        return { success: false, error: `"${ref.path}" is not the account's Drafts mailbox.` };
+      }
+    }
     const lock = await client.getMailboxLock(ref.path, { readOnly: true });
     try {
       const mb = client.mailbox;
@@ -61701,6 +61828,10 @@ async function imapGetMessageRfc822(id, opts = {}, deps = {}) {
       }
       const bytes = asBuffer(msg.source);
       const size = typeof msg.size === "number" ? msg.size : void 0;
+      if (opts.requireDraftMailbox && (msg.uid !== ref.uid || !msg.flags?.has("\\Draft") || msg.flags.has("\\Deleted") || !uidValidity || !client.mailbox || client.mailbox.uidValidity?.toString() !== uidValidity))
+        return { success: false, error: "The stored message is not the requested active draft." };
+      if (opts.requireDraftMailbox && size !== void 0 && Math.abs(size - bytes.length) > 1024 + size * 0.02)
+        return { success: false, error: "Stored draft source is incomplete; no send performed." };
       if (bytes.length > limit) {
         return {
           success: false,
@@ -61722,6 +61853,12 @@ async function imapGetMessageRfc822(id, opts = {}, deps = {}) {
         success: true,
         acquisition: {
           account: ref.account,
+          accountUser: cfg.user,
+          envelopeRecipients: msg.envelope?.to || msg.envelope?.cc || msg.envelope?.bcc ? {
+            to: msg.envelope.to?.map((address) => address.address ?? "") ?? [],
+            cc: msg.envelope.cc?.map((address) => address.address ?? "") ?? [],
+            bcc: msg.envelope.bcc?.map((address) => address.address ?? "") ?? []
+          } : void 0,
           mailbox: ref.path,
           uid: ref.uid,
           uidValidity,
@@ -61985,6 +62122,112 @@ async function verifyExpunged(client, uid, path3) {
     };
   } catch (e) {
     return { verdict: "unverified", why: `the post-delete check could not run: ${errText(e)}` };
+  }
+}
+async function imapTrashSavedDraft(id, approved, deps = {}) {
+  let attempted = false;
+  try {
+    const ref = decodeImapId(id);
+    if (!ref || !ref.account || !ref.path || !Number.isSafeInteger(ref.uid) || ref.uid < 1 || ref.uid > 4294967295 || !/^[1-9]\d*$/.test(approved.uidValidity) || !/^[a-f0-9]{64}$/i.test(approved.sha256))
+      throw new Error("Cleanup requires the submitted draft's complete identity and revision.");
+    if (!deps.config && listImapAccountSpecs().filter((spec) => specMatchesSelector(spec, ref.account)).length !== 1)
+      throw new Error("Draft account is absent or ambiguous; cleanup refused.");
+    return await withClient(depsForMessageRef(ref, deps), async (client) => {
+      const boxes = (await client.list()).filter((box) => !box.flags?.has("\\Noselect"));
+      const special = (name2) => boxes.filter(
+        (box) => box.specialUse?.toLowerCase() === name2.toLowerCase() || box.flags?.has(name2)
+      );
+      const drafts = special("\\Drafts"), trash = special("\\Trash");
+      if (drafts.length !== 1 || drafts[0].path !== ref.path || trash.length !== 1 || trash[0].path === ref.path)
+        throw new Error(
+          "Cleanup requires unambiguous, distinct SPECIAL-USE Drafts and Trash mailboxes."
+        );
+      if (!client.capabilities?.has("MOVE"))
+        throw new Error("Draft cleanup requires server-side MOVE; no COPY/EXPUNGE fallback.");
+      const lock = await client.getMailboxLock(ref.path, { readOnly: false });
+      try {
+        const assertRevisionMailbox = () => {
+          if (!client.mailbox || client.mailbox.readOnly || client.mailbox.uidValidity?.toString() !== approved.uidValidity)
+            throw new Error("Draft mailbox revision changed or became read-only; cleanup refused.");
+        };
+        assertRevisionMailbox();
+        const message = await client.fetchOne(
+          String(ref.uid),
+          {
+            uid: true,
+            flags: true,
+            size: true,
+            source: { start: 0, maxLength: MAX_RFC822_FILE_BYTES + 1 }
+          },
+          { uid: true }
+        );
+        if (!message || message.uid !== ref.uid || !message.flags?.has("\\Draft") || message.flags.has("\\Deleted") || !message.source?.length)
+          throw new Error("Submitted draft is missing or no longer active; cleanup refused.");
+        const bytes = asBuffer(message.source);
+        if (bytes.length > MAX_RFC822_FILE_BYTES || message.size !== void 0 && Math.abs(message.size - bytes.length) > 1024 + message.size * 0.02 || createHash("sha256").update(bytes).digest("hex") !== approved.sha256.toLowerCase())
+          throw new Error("Stored draft differs from the submitted revision; cleanup refused.");
+        assertRevisionMailbox();
+        attempted = true;
+        const moved = await client.messageMove([ref.uid], trash[0].path, { uid: true });
+        if (!moved) {
+          try {
+            assertRevisionMailbox();
+            const still = await client.fetchOne(
+              String(ref.uid),
+              { uid: true, source: { start: 0, maxLength: MAX_RFC822_FILE_BYTES + 1 } },
+              { uid: true }
+            );
+            assertRevisionMailbox();
+            if (still && still.source?.length && createHash("sha256").update(asBuffer(still.source)).digest("hex") === approved.sha256.toLowerCase()) {
+              attempted = false;
+              return {
+                success: false,
+                removed: false,
+                error: "Server rejected draft MOVE to Trash; the draft is unchanged in Drafts."
+              };
+            }
+          } catch {
+          }
+          return {
+            success: false,
+            error: "Draft MOVE to Trash was not acknowledged and the source could not be confirmed in place; inspect Drafts and Trash without resending."
+          };
+        }
+        try {
+          assertRevisionMailbox();
+          const remaining = await client.fetchOne(String(ref.uid), { uid: true }, { uid: true });
+          assertRevisionMailbox();
+          if (remaining)
+            return {
+              success: true,
+              verification: {
+                verdict: "unverified",
+                why: "MOVE was acknowledged, but the source UID is still visible; inspect Drafts and Trash without resending."
+              }
+            };
+          return {
+            success: true,
+            removed: true,
+            verification: {
+              verdict: "verified",
+              how: `MOVE to ${trash[0].path} acknowledged and source UID ${ref.uid} absent in UIDVALIDITY ${approved.uidValidity}.`
+            }
+          };
+        } catch (error2) {
+          return {
+            success: true,
+            verification: {
+              verdict: "unverified",
+              why: `MOVE was acknowledged but readback failed: ${errText(error2)}`
+            }
+          };
+        }
+      } finally {
+        lock.release();
+      }
+    });
+  } catch (error2) {
+    return { success: false, ...attempted ? {} : { removed: false }, error: errText(error2) };
   }
 }
 async function imapDeleteMessageById(id, deps = {}) {
@@ -62443,12 +62686,13 @@ async function imapThread(id, deps = {}, limit = 50) {
     true
   );
 }
-var import_imapflow, IMAP_ENV, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, MAX_HTML_SCAN_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
+var import_imapflow, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, MAX_HTML_SCAN_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
 var init_imapClient = __esm({
   "src/services/imapClient.ts"() {
     "use strict";
     init_callStop();
     import_imapflow = __toESM(require_imap_flow(), 1);
+    init_addressparser();
     init_smtpMailer();
     init_docsUrls();
     init_attachmentName();
@@ -62468,11 +62712,19 @@ var init_imapClient = __esm({
       keychainService: "APPLE_MAIL_MCP_IMAP_KEYCHAIN_SERVICE",
       keychainAccount: "APPLE_MAIL_MCP_IMAP_KEYCHAIN_ACCOUNT",
       allowPlaintext: "APPLE_MAIL_MCP_IMAP_ALLOW_PLAINTEXT",
+      from: "APPLE_MAIL_MCP_IMAP_FROM",
       // C2 multi-account: JSON array of additional accounts, e.g.
       // [{"account":"Work","user":"me@co.com","host":"imap.co.com","keychainService":"imap.co.com"}]
       accounts: "APPLE_MAIL_MCP_IMAP_ACCOUNTS"
     };
-    defaultConnect = async (cfg) => {
+    ImapCallStopped = class extends Error {
+      constructor() {
+        super("IMAP call stopped before it reached the mailbox");
+        this.name = "ImapCallStopped";
+      }
+    };
+    defaultConnect = async (cfg, signal) => {
+      if (signal?.aborted) throw new ImapCallStopped();
       let lastCommandError;
       const keepErr = (entry) => {
         if (entry && typeof entry === "object" && "err" in entry) {
@@ -62493,9 +62745,12 @@ var init_imapClient = __esm({
       });
       client.on("error", () => {
       });
+      const onAbort = () => client.close();
+      signal?.addEventListener("abort", onAbort, { once: true });
       try {
         await client.connect();
       } catch (error2) {
+        if (signal?.aborted) throw new ImapCallStopped();
         if (!cfg.secure && !cfg.allowPlaintext) {
           const detail = error2 instanceof Error ? error2.message : String(error2);
           throw new Error(
@@ -62503,6 +62758,8 @@ var init_imapClient = __esm({
           );
         }
         throw error2;
+      } finally {
+        signal?.removeEventListener("abort", onAbort);
       }
       return client;
     };
@@ -62970,6 +63227,7 @@ import { parseArgs } from "util";
 var TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
 var TOOL_MODES = ["full", "no_send", "read_only"];
 var SENDING_TOOLS = /* @__PURE__ */ new Set([
+  "send-saved-draft",
   "send-email",
   "send-serial-email",
   "reply-to-message",

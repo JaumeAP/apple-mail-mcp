@@ -156,8 +156,8 @@ test("produces a deterministic, self-contained archive with unchanged source lau
     first.version
   );
   const tools = responses.find((response) => response.id === 2).result.tools;
-  // 55 upstream tools plus the fork's own (sync-mail, restart-mail).
-  assert.equal(tools.length, 57);
+  // 56 upstream tools plus the fork's own (sync-mail, restart-mail).
+  assert.equal(tools.length, 58);
   assert.ok(tools.some((tool) => tool.name === "update-saved-draft"));
 });
 

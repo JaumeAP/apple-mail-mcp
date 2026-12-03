@@ -21,6 +21,8 @@
  *   APPLE_MAIL_MCP_IMAP_PASSWORD  (else Keychain via the two vars below)
  *   APPLE_MAIL_MCP_IMAP_ALLOW_PLAINTEXT (explicitly allow a non-TLS connection; default off)
  *   APPLE_MAIL_MCP_IMAP_KEYCHAIN_SERVICE / _KEYCHAIN_ACCOUNT
+ *   APPLE_MAIL_MCP_IMAP_FROM      (optional sender address for threaded drafts
+ *                                  when the login is not an address; default = USER)
  *   APPLE_MAIL_MCP_IMAP_ACCOUNTS  (JSON array; the multi-account form — see
  *                                  listImapAccountSpecs. Sufficient on its own)
  *
@@ -37,6 +39,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { rootCertificates } from "node:tls";
 import { ImapFlow } from "imapflow";
+import addressparser from "nodemailer/lib/addressparser/index.js";
 import { readKeychainPassword } from "@/services/smtpMailer.js";
 import { SETUP_HINT } from "@/utils/docsUrls.js";
 import { sameAttachmentName } from "@/utils/attachmentName.js";
@@ -44,7 +47,12 @@ import { mailboxNameKey, nfc } from "@/utils/mailboxName.js";
 import { locationSuffix } from "@/utils/messageLocation.js";
 import { cidReferences, extractHtmlBody, extractTextBody } from "@/utils/mimeParse.js";
 import { patchSavedDraftMime, previewSavedDraftMime } from "@/services/savedDraftMime.js";
-import type { SavedDraftPreview, UpdateSavedDraftInput, UpdateSavedDraftResult } from "@/types.js";
+import type {
+  SavedDraftPreview,
+  SavedDraftCleanupResult,
+  UpdateSavedDraftInput,
+  UpdateSavedDraftResult,
+} from "@/types.js";
 import {
   decodeHeaderBytes,
   headerBlockBytes,
@@ -70,6 +78,7 @@ export const IMAP_ENV = {
   keychainService: "APPLE_MAIL_MCP_IMAP_KEYCHAIN_SERVICE",
   keychainAccount: "APPLE_MAIL_MCP_IMAP_KEYCHAIN_ACCOUNT",
   allowPlaintext: "APPLE_MAIL_MCP_IMAP_ALLOW_PLAINTEXT",
+  from: "APPLE_MAIL_MCP_IMAP_FROM",
   // C2 multi-account: JSON array of additional accounts, e.g.
   // [{"account":"Work","user":"me@co.com","host":"imap.co.com","keychainService":"imap.co.com"}]
   accounts: "APPLE_MAIL_MCP_IMAP_ACCOUNTS",
@@ -123,6 +132,9 @@ interface ImapEnvelope {
   subject?: string;
   date?: Date | string;
   from?: ImapAddress[];
+  to?: ImapAddress[];
+  cc?: ImapAddress[];
+  bcc?: ImapAddress[];
   messageId?: string;
   inReplyTo?: string;
 }
@@ -289,7 +301,24 @@ export function decodeImapId(id: string): { account: string; path: string; uid: 
   }
 }
 
-export type ImapConnect = (cfg: ImapConfig) => Promise<ImapClientLike>;
+/**
+ * Open an IMAP connection. `signal`, when given, aborts a connect still in
+ * flight (the socket is closed, so a stalled TCP/TLS handshake or a greeting
+ * that never arrives cannot outlive the call that asked for it).
+ */
+export type ImapConnect = (cfg: ImapConfig, signal?: AbortSignal) => Promise<ImapClientLike>;
+
+/**
+ * Thrown inside the pooled-connection plumbing when the call's stop signal
+ * fires before a connection was acquired or a mailbox resolved. `run()` turns
+ * it into a partial result naming the mailbox it never reached.
+ */
+class ImapCallStopped extends Error {
+  constructor() {
+    super("IMAP call stopped before it reached the mailbox");
+    this.name = "ImapCallStopped";
+  }
+}
 
 /**
  * Dependencies threaded through every IMAP op. `account` selects which
@@ -362,6 +391,34 @@ interface ImapAccountSpec {
   keychainService?: string;
   keychainAccount?: string;
   tlsCaFile?: string;
+  /**
+   * The account's sender address, for a threaded draft filed over IMAP when
+   * the login is not an address (some hosts log in with an account ID).
+   * Absent means the login is used, exactly as before.
+   */
+  from?: string;
+  /** Why the configured `from` was rejected; a threaded draft refuses to file while set. */
+  fromError?: string;
+}
+
+/**
+ * Validate an optional per-account `from`: exactly one address (a display
+ * name is allowed), no CR/LF/NUL. Empty or absent yields `{}` so the login
+ * stays the sender. An invalid value is kept as an error, never dropped, so a
+ * typo can't quietly fall back to the login.
+ */
+function parseImapFrom(value: unknown, where: string): { from?: string; fromError?: string } {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== "string") return { fromError: `${where}: "from" must be a string.` };
+  const trimmed = value.trim();
+  if (!trimmed) return {};
+  const bad = { fromError: `${where}: "from" must be one email address, got "${trimmed}".` };
+  if (/[\r\n\0]/.test(trimmed)) return bad;
+  const parsed = addressparser(trimmed);
+  if (parsed.length !== 1 || !("address" in parsed[0])) return bad;
+  const address = parsed[0].address?.trim() ?? "";
+  if (!/^[^\s@]+@[^\s@]+$/.test(address)) return bad;
+  return { from: trimmed };
 }
 
 function isTruthySetting(value: string | undefined): boolean {
@@ -435,6 +492,7 @@ function listImapAccountSpecs(env: NodeJS.ProcessEnv = process.env): ImapAccount
       password: env[IMAP_ENV.password],
       keychainService: env[IMAP_ENV.keychainService]?.trim(),
       keychainAccount: env[IMAP_ENV.keychainAccount]?.trim(),
+      ...parseImapFrom(env[IMAP_ENV.from], IMAP_ENV.from),
     };
     specs.push(legacy);
     seen.add(imapIdentityKey(legacy));
@@ -473,6 +531,7 @@ function listImapAccountSpecs(env: NodeJS.ProcessEnv = process.env): ImapAccount
             keychainService: str(a.keychainService),
             keychainAccount: str(a.keychainAccount),
             tlsCaFile: str(a.tlsCaFile),
+            ...parseImapFrom(a.from, `${IMAP_ENV.accounts} entry "${label}"`),
           });
         }
       }
@@ -636,7 +695,8 @@ export function buildImapConnectionOptions(cfg: ImapConfig) {
   };
 }
 
-const defaultConnect: ImapConnect = async (cfg) => {
+const defaultConnect: ImapConnect = async (cfg, signal) => {
+  if (signal?.aborted) throw new ImapCallStopped();
   // imapflow swallows a failed SEARCH (and every mutation — see #181): it logs
   // the error through its logger and resolves `false`. With `logger: false` the
   // reason was simply gone, so a SEARCH that timed out or hit a server limit on
@@ -667,9 +727,14 @@ const defaultConnect: ImapConnect = async (cfg) => {
   // the error is swallowed; the pool's liveness probe reconnects on next use.
   // Same defect class as defaultIdleConnect in imapIdle.ts.
   client.on("error", () => {});
+  // A stopped call closes the half-open socket, which rejects connect() at once
+  // instead of leaving it to imapflow's 90s connection / 16s greeting timers.
+  const onAbort = () => client.close();
+  signal?.addEventListener("abort", onAbort, { once: true });
   try {
     await client.connect();
   } catch (error) {
+    if (signal?.aborted) throw new ImapCallStopped();
     if (!cfg.secure && !cfg.allowPlaintext) {
       const detail = error instanceof Error ? error.message : String(error);
       throw new Error(
@@ -678,6 +743,8 @@ const defaultConnect: ImapConnect = async (cfg) => {
       );
     }
     throw error;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
   }
   return client as unknown as ImapClientLike;
 };
@@ -1660,14 +1727,62 @@ async function run(
 ): Promise<ImapListResult> {
   // Reads are idempotent → safe to retry once if a pooled connection is dead.
   // Route to the account named in the search args (C2 multi-account).
+  const scoped = { ...deps, account: deps.account ?? args.account };
+  try {
+    return await runOnClient(args, listMode, scoped);
+  } catch (error) {
+    if (!(error instanceof ImapCallStopped)) throw error;
+    // Stopped before any mailbox was read (connect, liveness probe or mailbox
+    // resolution stalled): report what was never reached, exactly as a stop
+    // mid-fan-out does, instead of holding the gate until imapflow gives up.
+    const where = args.mailbox ?? (listMode ? "INBOX" : "*");
+    const timedOutMailboxes = [where];
+    const label = scoped.config?.accountLabel ?? scoped.account ?? "default";
+    return {
+      text:
+        `No messages ${listMode ? "listed" : "matched"} via IMAP (account ${label}): ` +
+        `the IMAP server did not answer before the call stopped.` +
+        stoppedNote(timedOutMailboxes, deps.signal),
+      messages: [],
+      count: 0,
+      partial: true,
+      failedMailboxes: [],
+      failedMailboxReasons: {},
+      omittedMessages: [],
+      timedOutMailboxes,
+      stoppedBy: stoppedByDeadline(deps.signal) ? ("deadline" as const) : ("cancelled" as const),
+    };
+  }
+}
+
+/** Await a pre-mailbox step (LIST) under the call's stop signal. */
+async function stepOrStop<T>(
+  work: Promise<T>,
+  client: ImapClientLike,
+  cfg: ImapConfig,
+  deps: ImapDeps
+): Promise<T> {
+  const outcome = await raceStop(work, deps.signal);
+  if (outcome === STOPPED) {
+    abandonClient(client, cfg, deps);
+    throw new ImapCallStopped();
+  }
+  return outcome;
+}
+
+async function runOnClient(
+  args: ImapSearchArgs,
+  listMode: boolean,
+  deps: ImapDeps
+): Promise<ImapListResult> {
   return useClient(
-    { ...deps, account: deps.account ?? args.account },
+    deps,
     async (client, cfg) => {
       const unscopedSearch = !listMode && !args.mailbox;
       let paths: string[];
       let allMailboxCount = 0;
       if (unscopedSearch) {
-        const listed = await client.list();
+        const listed = await stepOrStop(client.list(), client, cfg, deps);
         const selectable = listed.filter((mailbox) => !hasMailboxFlag(mailbox, "\\Noselect"));
         const allMailbox = selectable.find(
           (mailbox) => mailbox.specialUse?.toLowerCase() === "\\all"
@@ -1678,7 +1793,14 @@ async function run(
           throw new Error(`No selectable IMAP mailboxes found for account ${cfg.accountLabel}.`);
         }
       } else {
-        paths = [await resolveMailboxPath(client, args.mailbox, listMode ? "list" : "search")];
+        paths = [
+          await stepOrStop(
+            resolveMailboxPath(client, args.mailbox, listMode ? "list" : "search"),
+            client,
+            cfg,
+            deps
+          ),
+        ];
       }
 
       const limit = args.limit ?? 50;
@@ -2207,30 +2329,79 @@ function scheduleIdleClose(key: string): void {
 // socket — the race that can leak connections past the per-account limit.
 const connecting = new Map<string, Promise<ImapClientLike>>();
 
-async function acquirePooled(cfg: ImapConfig): Promise<ImapClientLike> {
+/** Hard-close a pooled client WITHOUT logout and forget it (if still pooled). */
+function forgetPooled(key: string, client: ImapClientLike): void {
+  const entry = pools.get(key);
+  if (entry && entry.client === client) {
+    if (entry.idle) clearTimeout(entry.idle);
+    pools.delete(key);
+  }
+  try {
+    client.close?.();
+  } catch {
+    /* already closed */
+  }
+}
+
+/**
+ * The pooled connection for `cfg`, connecting if needed.
+ *
+ * With a `signal`, every wait in here is bounded by it: the liveness NOOP on a
+ * kept-alive connection and the connect itself. Both can stall indefinitely
+ * when the server or the network stops answering (a half-dead socket's NOOP
+ * waits for imapflow's 5-minute inactivity timer; a stalled handshake for its
+ * 90s connection timer), and every other tool call waits behind this one in
+ * the serial gate. On stop the stalled connection is closed (never logged out —
+ * logout would queue behind the stalled command) and {@link ImapCallStopped}
+ * is thrown.
+ */
+async function acquirePooled(cfg: ImapConfig, signal?: AbortSignal): Promise<ImapClientLike> {
+  if (signal?.aborted) throw new ImapCallStopped();
   const key = poolKey(cfg);
   const existing = pools.get(key);
   if (existing) {
     if (existing.idle) clearTimeout(existing.idle);
+    let alive: unknown;
     try {
-      await existing.client.noop(); // verify the kept-alive connection is still usable
-      return existing.client;
+      // verify the kept-alive connection is still usable
+      alive = await raceStop(existing.client.noop(), signal);
     } catch {
       await dropPool(key);
     }
+    if (alive === STOPPED) {
+      forgetPooled(key, existing.client);
+      throw new ImapCallStopped();
+    }
+    if (pools.get(key) === existing) return existing.client;
   }
   const inFlight = connecting.get(key);
   if (inFlight) return inFlight;
-  const p = (async () => {
-    const client = await poolConnect(cfg);
+  // The connect body checks whether it is still the current in-flight attempt.
+  const self: { p?: Promise<ImapClientLike> } = {};
+  const p = (async (): Promise<ImapClientLike> => {
+    const client = await (signal ? poolConnect(cfg, signal) : poolConnect(cfg));
+    // A connect whose caller stopped was dropped from `connecting` (below) so
+    // the next call starts fresh instead of joining a stalled handshake. If it
+    // completes after all, it must not overwrite — and leak — whatever that
+    // next call pooled.
+    if (connecting.get(key) !== self.p) {
+      client.close?.();
+      throw new ImapCallStopped();
+    }
     pools.set(key, { client });
     return client;
   })();
+  self.p = p;
   connecting.set(key, p);
+  const onStop = () => {
+    if (connecting.get(key) === p) connecting.delete(key);
+  };
+  signal?.addEventListener("abort", onStop, { once: true });
   try {
     return await p;
   } finally {
-    connecting.delete(key);
+    signal?.removeEventListener("abort", onStop);
+    if (connecting.get(key) === p) connecting.delete(key);
   }
 }
 
@@ -2294,8 +2465,9 @@ async function useClient<T>(
   retryOnDrop = false
 ): Promise<T> {
   const cfg = deps.config ?? resolveImapConfig(process.env, deps.account);
+  const signal = deps.signal;
   if (deps.connect) {
-    const client = await deps.connect(cfg);
+    const client = await (signal ? deps.connect(cfg, signal) : deps.connect(cfg));
     try {
       return await fn(client, cfg);
     } finally {
@@ -2304,15 +2476,25 @@ async function useClient<T>(
     }
   }
   const key = poolKey(cfg);
+  // Bounded by the call's stop signal even when the connect factory ignores
+  // it: a stalled acquisition must not hold the serial gate (see acquirePooled).
+  const acquire = async (): Promise<ImapClientLike> => {
+    const got = await raceStop(acquirePooled(cfg, signal), signal);
+    if (got === STOPPED) throw new ImapCallStopped();
+    return got;
+  };
   try {
-    const client = await acquirePooled(cfg);
+    const client = await acquire();
     const r = await fn(client, cfg);
     scheduleIdleClose(key);
     return r;
   } catch (e) {
+    // A stopped call already closed whatever stalled; a logout here would only
+    // queue behind it, and a retry would spend time the caller no longer has.
+    if (e instanceof ImapCallStopped || signal?.aborted) throw e;
     await dropPool(key);
     if (retryOnDrop) {
-      const client = await acquirePooled(cfg);
+      const client = await acquire();
       try {
         const r = await fn(client, cfg);
         scheduleIdleClose(key);
@@ -2703,7 +2885,17 @@ export function resolveDraftImapAccount(
       );
     }
   }
-  return { label: spec.accountLabel, user: spec.user };
+  if (spec.fromError) throw new Error(spec.fromError);
+  return {
+    label: spec.accountLabel,
+    user: spec.user,
+    ...(spec.from ? { from: spec.from } : {}),
+  };
+}
+
+/** Invalid per-account `from` settings, one message each, for `doctor`. */
+export function listImapFromErrors(env: NodeJS.ProcessEnv = process.env): string[] {
+  return listImapAccountSpecs(env).flatMap((s) => (s.fromError ? [s.fromError] : []));
 }
 
 /** Where {@link imapAppendDraft} filed the draft. */
@@ -3075,6 +3267,10 @@ export const MAX_RFC822_FILE_BYTES = MAX_COMPOSE_SOURCE_BYTES;
 
 export interface ImapRfc822Acquisition {
   account: string;
+  /** Login identity of the account that supplied these bytes. */
+  accountUser: string;
+  /** Server envelope addresses, when supplied, for checking hidden Bcc recipients. */
+  envelopeRecipients?: { to: string[]; cc: string[]; bcc: string[] };
   mailbox: string;
   uid: number;
   /** Mailbox `UIDVALIDITY` as a decimal string. With `uid` it is the durable
@@ -3115,14 +3311,42 @@ export type ImapRfc822Result =
  */
 export async function imapGetMessageRfc822(
   id: string,
-  opts: { maxBytes?: number } = {},
+  opts: { maxBytes?: number; requireDraftMailbox?: boolean } = {},
   deps: ImapDeps = {}
 ): Promise<ImapRfc822Result> {
   const ref = decodeImapId(id);
   if (!ref) return { success: false, error: `Not an IMAP message id: "${id}".` };
+  if (
+    opts.requireDraftMailbox &&
+    (!ref.account ||
+      !ref.path ||
+      !Number.isSafeInteger(ref.uid) ||
+      ref.uid < 1 ||
+      ref.uid > 0xffffffff)
+  )
+    return { success: false, error: "A complete stored Drafts identity is required." };
+  if (
+    opts.requireDraftMailbox &&
+    !deps.config &&
+    listImapAccountSpecs().filter((spec) => specMatchesSelector(spec, ref.account)).length !== 1
+  )
+    return {
+      success: false,
+      error: "Draft account is absent or ambiguous; no fallback is permitted.",
+    };
   const requested = Math.floor(opts.maxBytes ?? MAX_RFC822_INLINE_BYTES);
   const limit = Math.min(Math.max(1, requested), MAX_RFC822_FILE_BYTES);
-  return withClient(depsForMessageRef(ref, deps), async (client) => {
+  return withClient(depsForMessageRef(ref, deps), async (client, cfg) => {
+    if (opts.requireDraftMailbox) {
+      const boxes = (await client.list()).filter(
+        (box) =>
+          !box.flags?.has("\\Noselect") &&
+          (box.specialUse?.toLowerCase() === "\\drafts" || box.flags?.has("\\Drafts"))
+      );
+      if (boxes.length !== 1 || boxes[0].path !== ref.path) {
+        return { success: false, error: `"${ref.path}" is not the account's Drafts mailbox.` };
+      }
+    }
     const lock = await client.getMailboxLock(ref.path, { readOnly: true });
     try {
       const mb = client.mailbox;
@@ -3150,6 +3374,22 @@ export async function imapGetMessageRfc822(
       }
       const bytes = asBuffer(msg.source);
       const size = typeof msg.size === "number" ? msg.size : undefined;
+      if (
+        opts.requireDraftMailbox &&
+        (msg.uid !== ref.uid ||
+          !msg.flags?.has("\\Draft") ||
+          msg.flags.has("\\Deleted") ||
+          !uidValidity ||
+          !client.mailbox ||
+          client.mailbox.uidValidity?.toString() !== uidValidity)
+      )
+        return { success: false, error: "The stored message is not the requested active draft." };
+      if (
+        opts.requireDraftMailbox &&
+        size !== undefined &&
+        Math.abs(size - bytes.length) > 1024 + size * 0.02
+      )
+        return { success: false, error: "Stored draft source is incomplete; no send performed." };
       if (bytes.length > limit) {
         return {
           success: false,
@@ -3177,6 +3417,15 @@ export async function imapGetMessageRfc822(
         success: true,
         acquisition: {
           account: ref.account,
+          accountUser: cfg.user,
+          envelopeRecipients:
+            msg.envelope?.to || msg.envelope?.cc || msg.envelope?.bcc
+              ? {
+                  to: msg.envelope.to?.map((address) => address.address ?? "") ?? [],
+                  cc: msg.envelope.cc?.map((address) => address.address ?? "") ?? [],
+                  bcc: msg.envelope.bcc?.map((address) => address.address ?? "") ?? [],
+                }
+              : undefined,
           mailbox: ref.path,
           uid: ref.uid,
           uidValidity,
@@ -3616,6 +3865,166 @@ async function verifyExpunged(
     };
   } catch (e) {
     return { verdict: "unverified", why: `the post-delete check could not run: ${errText(e)}` };
+  }
+}
+
+/** Recoverably move exactly the submitted revision to Trash. Never global EXPUNGE.
+ * Validation and final source read happen inside the same write mailbox lock.
+ * A failed/uncertain cleanup does not change the already acknowledged SMTP outcome.
+ */
+export async function imapTrashSavedDraft(
+  id: string,
+  approved: Pick<SavedDraftPreview, "sha256" | "uidValidity">,
+  deps: ImapDeps = {}
+): Promise<SavedDraftCleanupResult> {
+  let attempted = false;
+  try {
+    const ref = decodeImapId(id);
+    if (
+      !ref ||
+      !ref.account ||
+      !ref.path ||
+      !Number.isSafeInteger(ref.uid) ||
+      ref.uid < 1 ||
+      ref.uid > 0xffffffff ||
+      !/^[1-9]\d*$/.test(approved.uidValidity) ||
+      !/^[a-f0-9]{64}$/i.test(approved.sha256)
+    )
+      throw new Error("Cleanup requires the submitted draft's complete identity and revision.");
+    if (
+      !deps.config &&
+      listImapAccountSpecs().filter((spec) => specMatchesSelector(spec, ref.account)).length !== 1
+    )
+      throw new Error("Draft account is absent or ambiguous; cleanup refused.");
+    return await withClient(depsForMessageRef(ref, deps), async (client) => {
+      const boxes = (await client.list()).filter((box) => !box.flags?.has("\\Noselect"));
+      const special = (name: string) =>
+        boxes.filter(
+          (box) => box.specialUse?.toLowerCase() === name.toLowerCase() || box.flags?.has(name)
+        );
+      const drafts = special("\\Drafts"),
+        trash = special("\\Trash");
+      if (
+        drafts.length !== 1 ||
+        drafts[0].path !== ref.path ||
+        trash.length !== 1 ||
+        trash[0].path === ref.path
+      )
+        throw new Error(
+          "Cleanup requires unambiguous, distinct SPECIAL-USE Drafts and Trash mailboxes."
+        );
+      // Refuse imapflow's COPY/delete emulation: it could expunge unrelated mail.
+      if (!client.capabilities?.has("MOVE"))
+        throw new Error("Draft cleanup requires server-side MOVE; no COPY/EXPUNGE fallback.");
+      const lock = await client.getMailboxLock(ref.path, { readOnly: false });
+      try {
+        const assertRevisionMailbox = () => {
+          if (
+            !client.mailbox ||
+            client.mailbox.readOnly ||
+            client.mailbox.uidValidity?.toString() !== approved.uidValidity
+          )
+            throw new Error("Draft mailbox revision changed or became read-only; cleanup refused.");
+        };
+        assertRevisionMailbox();
+        const message = await client.fetchOne(
+          String(ref.uid),
+          {
+            uid: true,
+            flags: true,
+            size: true,
+            source: { start: 0, maxLength: MAX_RFC822_FILE_BYTES + 1 },
+          },
+          { uid: true }
+        );
+        if (
+          !message ||
+          message.uid !== ref.uid ||
+          !message.flags?.has("\\Draft") ||
+          message.flags.has("\\Deleted") ||
+          !message.source?.length
+        )
+          throw new Error("Submitted draft is missing or no longer active; cleanup refused.");
+        const bytes = asBuffer(message.source);
+        if (
+          bytes.length > MAX_RFC822_FILE_BYTES ||
+          (message.size !== undefined &&
+            Math.abs(message.size - bytes.length) > 1024 + message.size * 0.02) ||
+          createHash("sha256").update(bytes).digest("hex") !== approved.sha256.toLowerCase()
+        )
+          throw new Error("Stored draft differs from the submitted revision; cleanup refused.");
+        assertRevisionMailbox();
+        attempted = true;
+        const moved = await client.messageMove([ref.uid], trash[0].path, { uid: true });
+        if (!moved) {
+          // imapflow's MOVE returns false for a tagged NO *and* for any transport error
+          // after the command was written, so `false` alone is not a definite rejection.
+          // Only a readback inside this lock that still finds the unchanged revision is.
+          try {
+            assertRevisionMailbox();
+            const still = await client.fetchOne(
+              String(ref.uid),
+              { uid: true, source: { start: 0, maxLength: MAX_RFC822_FILE_BYTES + 1 } },
+              { uid: true }
+            );
+            assertRevisionMailbox();
+            if (
+              still &&
+              still.source?.length &&
+              createHash("sha256").update(asBuffer(still.source)).digest("hex") ===
+                approved.sha256.toLowerCase()
+            ) {
+              attempted = false;
+              return {
+                success: false,
+                removed: false,
+                error: "Server rejected draft MOVE to Trash; the draft is unchanged in Drafts.",
+              };
+            }
+          } catch {
+            // fall through: outcome unknown
+          }
+          return {
+            success: false,
+            error:
+              "Draft MOVE to Trash was not acknowledged and the source could not be confirmed in place; inspect Drafts and Trash without resending.",
+          };
+        }
+        try {
+          assertRevisionMailbox();
+          const remaining = await client.fetchOne(String(ref.uid), { uid: true }, { uid: true });
+          assertRevisionMailbox();
+          if (remaining)
+            return {
+              success: true,
+              verification: {
+                verdict: "unverified",
+                why: "MOVE was acknowledged, but the source UID is still visible; inspect Drafts and Trash without resending.",
+              },
+            };
+          return {
+            success: true,
+            removed: true,
+            verification: {
+              verdict: "verified",
+              how: `MOVE to ${trash[0].path} acknowledged and source UID ${ref.uid} absent in UIDVALIDITY ${approved.uidValidity}.`,
+            },
+          };
+        } catch (error) {
+          return {
+            success: true,
+            verification: {
+              verdict: "unverified",
+              why: `MOVE was acknowledged but readback failed: ${errText(error)}`,
+            },
+          };
+        }
+      } finally {
+        lock.release();
+      }
+    });
+  } catch (error) {
+    return { success: false, ...(attempted ? {} : { removed: false }), error: errText(error) };
   }
 }
 
