@@ -1,5 +1,49 @@
 ## [Unreleased]
 
+## [2.20.69-jap.1] - 2026-12-03 (JaumeAP fork)
+
+Merges upstream 2.20.63 to 2.20.69: `send-saved-draft` (preview and send an approved stored IMAP draft; off in `no_send` and `read_only`), a per-account IMAP `from` for threaded drafts, the stop signal for stalled IMAP listings, the DeepSeek schema fix, no install-time scripts, and dependency bumps. An IMAP account entry may carry both `tlsCaFile` and `from`.
+
+Every fork behaviour is kept, including `send-email`'s own `draftId` clean-up and the Mail recovery, with one change to the clean-up: over SMTP the draft is now deleted only when every recipient was accepted and none rejected. A partial send, or one that does not report acceptance, keeps the draft and says so in `draftError`. `build/` is regenerated.
+
+## [2.20.69] - 2026-12-02
+### Changed
+- Dependency bump via Dependabot; committed bundle rebuilt. (automated)
+
+## [2.20.68] - 2026-12-01
+
+### Added
+
+- **Per-account sender address for threaded drafts (`from` / `APPLE_MAIL_MCP_IMAP_FROM`).** `create-draft` with `inReplyTo`/`references` composes the draft itself and files it over IMAP, and when SMTP was not configured for that account its From was the IMAP login. Where the login is an account ID rather than an address (some hosting providers use logins like `m0123456`), the draft got `From: m0123456`, and Mail showed it with no sender. Setting `APPLE_MAIL_MCP_SMTP_USER`/`_FROM` fixed this for the primary SMTP account only, so a Mac with several such desk addresses had no way to give each its own. An entry in `APPLE_MAIL_MCP_IMAP_ACCOUNTS` now takes an optional `from`, and `APPLE_MAIL_MCP_IMAP_FROM` does the same for the single-account form; a display name is allowed. The order is: the SMTP From when SMTP is this account (unchanged, so a threaded draft and the Sent copy of an SMTP send from that account name the same sender), then the account's `from`, then the login (unchanged when `from` is absent). The Sent copy itself needs no change: it is built from the exact message SMTP delivered, so its From is already the delivered one. `from` must be exactly one address with no CR/LF/NUL. An invalid value is never silently dropped back to the login: a threaded draft for that account fails with the reason and files nothing, `doctor` warns, and other accounts keep working. Documented in `docs/IMAP-SETUP.md`; coverage in `src/tools/threading.test.ts`. Contributed by @jacksoncalling (#392).
+
+## [2.20.67] - 2026-11-30
+
+### Fixed
+
+- **Installing with npm's `strict-allow-scripts` failed with `ESTRICTALLOWSCRIPTS`.** The published package carried a `preinstall` script — a contributor-only guard that rejects `npm install`/`yarn` inside a git checkout of this repo — so `npm install --strict-allow-scripts=true apple-mail-mcp` (npm 11.20) refused the package as having an install script not covered by `allowScripts`, even though the guard was a no-op outside a checkout. The package now ships no install-time scripts: the unchanged pnpm-only guard moved to the front of the `prepare` script, which npm never runs when installing a registry tarball, and still hard-fails a plain `npm install` in a clone. Reported against apple-notes-mcp as sweetrb/apple-notes-mcp#345 by @wsmartf.
+
+## [2.20.66] - 2026-11-30
+
+### Fixed
+
+- **`list-messages` could hold every later tool call hostage when the IMAP server stalled.** Its IMAP path ran with no stop signal, and for both `list-messages` and `search-messages` the stages before the per-mailbox loop — the connect, the liveness NOOP on a kept-alive connection, and the mailbox LIST — were not bounded by one either. When Gmail stopped answering mid-handshake or mid-command, the call kept running after the MCP client had timed out, holding the serial gate. Every retry queued behind it and timed out in turn: a scheduled triage run on 2026-11-30 aborted after four consecutive 10s timeouts on one INBOX, even though the same mailbox answered a direct IMAP session in under a second. `list-messages` now uses the same cancel-or-deadline stop as `search-messages` (`APPLE_MAIL_MCP_SEARCH_DEADLINE_MS`, default 45s, measured from arrival). A stalled connect has its socket closed, and a stalled NOOP or LIST abandons the connection without a logout that would queue behind it. The call then returns at once with `partial: true` and `timedOutMailboxes` naming the mailbox it never reached. A stopped connect is also dropped from the single-flight map, so the next call reconnects instead of joining the dead handshake, and a late completion is closed rather than pooled over the new connection. Regression coverage is in `src/services/imapClient.listStall.test.ts`. One existing expectation changed: a search cancelled before it starts now reports `timedOutMailboxes: ["*"]`, because the mailbox LIST is no longer awaited once the call has stopped.
+
+## [2.20.65] - 2026-11-25
+### Changed
+- Dependency bump via Dependabot; committed bundle rebuilt. (automated)
+
+## [2.20.64] - 2026-11-24
+
+### Fixed
+
+- **`update-saved-draft` and `send-saved-draft` tool schemas broke every request on DeepSeek models.** The `header` validation schema shared by both tools used the bare ECMAScript null escape (`\0`) in its pattern. Zod serialises that regex into the tool's JSON Schema `pattern` as `^[^\\r\\n\\0]*$`, and the DeepSeek API rejects a tool schema containing it with `Invalid schema for function '...': "..." is not a "regex"` (HTTP 400). Because tool schemas are sent with every model request, a client connected to this server while a DeepSeek model was selected failed on **every** turn — not only when a draft tool was called — and the error named neither this server nor the offending tool. The NUL guard now uses the Unicode escape (`\u0000`), which serialises to `^[^\\r\\n\\u0000]*$` and validates identically in V8: CR, LF and NUL are still rejected exactly as before. Regression coverage in `src/security.test.ts` asserts that no pattern emitted by either saved-draft schema contains a bare `\0`, and that the header patterns still reject CR, LF and NUL. Reported with a reproduction by @HernandoR.
+
+## [2.20.63] - 2026-11-20
+
+### Added
+
+- `send-saved-draft`: preview a stored IMAP draft and submit only its approved UIDVALIDITY/UID/MIME SHA-256 revision through the matching SMTP identity. Continues @maxschuetz06's stored-MIME design in #241, with the approach agreed in #372. Preserves bodies, attachments and threading; strips Bcc only from the wire copy. Partial/unknown acceptance preserves the draft and reports accepted/rejected recipients without retries or transport fallback. Sent-copy filing/deduplication and revision-checked MOVE-to-Trash cleanup have separate outcomes; unverified removal is never reported as confirmed. Repeated attempted revisions are guarded within the server process; after restart an uncertain submission needs provider reconciliation. The tool is unavailable in no_send/read_only modes. Existing create-draft/native-editor behavior remains unchanged.
+
 ## [2.20.62-jap.1] - 2026-11-19 (JaumeAP fork)
 
 Merges upstream 2.20.58 to 2.20.62. Where both sides had solved the same problem, upstream's version is kept and the fork's is removed:
@@ -10,6 +54,10 @@ Merges upstream 2.20.58 to 2.20.62. Where both sides had solved the same problem
 - **windows-1252 decoding** is upstream's `src/utils/textDecode.ts` (2.20.58, #377).
 
 Kept from the fork: `sync-mail`, `restart-mail`, the default-sender lookup, the TLS certificate fix, `tlsCaFile` and the localized special mailbox fix. Upstream also takes dependency bumps: `nodemailer` 10.5.0, `typescript-eslint` 8.72.2 and `vite` 8.3.8. `build/` is regenerated.
+
+## [2.20.62] - 2026-11-18
+### Changed
+- Dependency bump via Dependabot; committed bundle rebuilt. (automated)
 
 ## [2.20.57-jap.4] - 2026-11-19 (JaumeAP fork)
 

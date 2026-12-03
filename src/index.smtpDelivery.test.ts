@@ -3,11 +3,19 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ZodObject } from "zod";
 import nodemailer from "nodemailer";
 import { withSmtpFixture } from "@/services/smtpMailer.testFixture.js";
+import { encodeImapId } from "@/services/imapClient.js";
 
 const h = vi.hoisted(() => ({
   handlers: new Map<string, (args: Record<string, unknown>) => Promise<CallToolResult>>(),
   schemas: new Map<string, ZodObject>(),
   send: vi.fn(),
+  headers: vi.fn(),
+  remove: vi.fn(),
+}));
+vi.mock("@/services/imapClient.js", async (original) => ({
+  ...(await original<typeof import("@/services/imapClient.js")>()),
+  imapGetMessageHeaders: h.headers,
+  imapDeleteMessageById: h.remove,
 }));
 vi.mock("@modelcontextprotocol/sdk/server/mcp.js", () => ({
   McpServer: class {
@@ -161,6 +169,37 @@ describe("registered SMTP delivery contract", () => {
       text: expect.stringContaining("Do not resend to accepted recipients"),
     });
     expect(h.send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { name: "every recipient accepted", accepted: ["a@x.test"], rejected: [], deleted: true },
+    {
+      name: "a rejected recipient",
+      accepted: ["a@x.test"],
+      rejected: ["b@x.test"],
+      deleted: false,
+    },
+    { name: "unreported acceptance", accepted: undefined, rejected: undefined, deleted: false },
+  ])("draftId with $name: draft deleted = $deleted", async ({ accepted, rejected, deleted }) => {
+    h.headers.mockResolvedValue({ success: true, info: "Subject: Fixture\r\n" });
+    h.remove.mockReset().mockResolvedValue({ success: true });
+    h.send.mockResolvedValue({
+      success: true,
+      ...(rejected?.length ? { partial: true } : {}),
+      accepted,
+      rejected,
+      sentCopy: true,
+    });
+    const result = await h.handlers.get("send-email")!({
+      to: ["a@x.test", "b@x.test"],
+      subject: "Fixture",
+      body: "No real message is sent",
+      transport: "smtp",
+      draftId: encodeImapId("Work", "Drafts", 1),
+    });
+    expect(result.structuredContent).toMatchObject({ draftDeleted: deleted });
+    expect(!!result.structuredContent?.draftError).toBe(!deleted);
+    expect(h.remove).toHaveBeenCalledTimes(deleted ? 1 : 0);
   });
 
   it("preserves complete rejection as a failed submission", async () => {

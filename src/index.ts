@@ -120,6 +120,9 @@ import {
   UPDATE_SAVED_DRAFT_INPUT,
   UPDATE_SAVED_DRAFT_OUTPUT,
   runUpdateSavedDraft,
+  SEND_SAVED_DRAFT_INPUT,
+  SEND_SAVED_DRAFT_OUTPUT,
+  runSendSavedDraft,
 } from "@/tools/savedDraft.js";
 import { createCallStop, searchDeadlineMs, stoppedByDeadline } from "@/utils/callStop.js";
 import { describeAccountSettings, splitAppliedSettings } from "@/utils/accountSettings.js";
@@ -1432,7 +1435,7 @@ registerTool(
   "list-messages",
   {
     description:
-      "Use when: browsing a mailbox's recent messages (optionally filtered by sender or unread-only) with pagination via limit/offset, and you need their ids.\nReturns: messages with id, date, subject, sender, mailbox and account (each text line names its mailbox and account when the results can come from more than one), and flagColor when flagged with an explicit color (plus partial-coverage diagnostics when some mailboxes were skipped).\nDo not use when: you have specific search criteria like subject/date/flags/flag color (use search-messages, which also supports filtering by flagColor) or already have an id and want the body (use get-message).\nLike search-messages, use this to obtain the ids that read/mark/delete/move and batch tools require.",
+      "Use when: browsing a mailbox's recent messages (optionally filtered by sender or unread-only) with pagination via limit/offset, and you need their ids.\nReturns: messages with id, date, subject, sender, mailbox and account (each text line names its mailbox and account when the results can come from more than one), and flagColor when flagged with an explicit color (plus partial-coverage diagnostics when some mailboxes were skipped). An IMAP listing stops at its deadline (APPLE_MAIL_MCP_SEARCH_DEADLINE_MS, default 45s) or when the request is cancelled, returning partial: true and timedOutMailboxes instead of holding later calls behind it.\nDo not use when: you have specific search criteria like subject/date/flags/flag color (use search-messages, which also supports filtering by flagColor) or already have an id and want the body (use get-message).\nLike search-messages, use this to obtain the ids that read/mark/delete/move and batch tools require.",
     inputSchema: {
       mailbox: z
         .string()
@@ -1463,26 +1466,44 @@ registerTool(
     //     deep offsets in a merged multi-account list are approximate — recommend
     //     scoping with an `account` for exact pagination.
     if (shouldUseImap(account)) {
-      if (account !== undefined) {
-        const r = await imapListMessages({ mailbox, account, limit, offset, from, unreadOnly });
-        return successResponse(r.text, {
-          messages: r.messages,
-          count: r.count,
-          partial: r.partial,
-          failedMailboxes: r.failedMailboxes,
-          failedMailboxReasons: r.failedMailboxReasons,
-          omittedMessages: r.omittedMessages,
+      // Same "stop now" as search-messages (#276): the client's cancel or the
+      // per-call deadline. list-messages used to run without one, so a Gmail
+      // connect or command that stalled kept running after the client gave up,
+      // holding the serial gate — every retry then timed out behind it.
+      const stop = createCallStop(currentCallTiming(), searchDeadlineMs());
+      const signal = stop.signal;
+      try {
+        if (account !== undefined) {
+          const r = await imapListMessages(
+            { mailbox, account, limit, offset, from, unreadOnly },
+            { signal }
+          );
+          return successResponse(r.text, {
+            messages: r.messages,
+            count: r.count,
+            partial: r.partial,
+            failedMailboxes: r.failedMailboxes,
+            failedMailboxReasons: r.failedMailboxReasons,
+            omittedMessages: r.omittedMessages,
+            ...(r.timedOutMailboxes?.length
+              ? { timedOutMailboxes: r.timedOutMailboxes, stoppedBy: r.stoppedBy }
+              : {}),
+          });
+        }
+        const fan = await fanOutImapMessages({ mailbox, limit, offset, from, unreadOnly }, "list", {
+          signal,
         });
+        const { appleScriptOnly, listFailure } = appleScriptOnlyAccounts(resolveImapConfigs());
+        const apple = withAccountListFailure(
+          appleScanForAccounts(appleScriptOnly, (acctName) =>
+            mailManager.listMessagesWithDiagnostics(mailbox, acctName, limit, from, offset)
+          ),
+          listFailure
+        );
+        return mergedMessageResponse(fan, apple, limit, "listed", signal);
+      } finally {
+        stop.dispose();
       }
-      const fan = await fanOutImapMessages({ mailbox, limit, offset, from, unreadOnly }, "list");
-      const { appleScriptOnly, listFailure } = appleScriptOnlyAccounts(resolveImapConfigs());
-      const apple = withAccountListFailure(
-        appleScanForAccounts(appleScriptOnly, (acctName) =>
-          mailManager.listMessagesWithDiagnostics(mailbox, acctName, limit, from, offset)
-        ),
-        listFailure
-      );
-      return mergedMessageResponse(fan, apple, limit, "listed");
     }
 
     const { messages, diagnostics } = mailManager.listMessagesWithDiagnostics(
@@ -1709,7 +1730,8 @@ registerTool(
           "The draft this email was written in (its id from list-messages or " +
             "search-messages in Drafts; an imap: id is preferred). Checked before sending: " +
             "it must be a draft with the same subject, or nothing is sent. After a send " +
-            "that files a Sent copy, the draft is deleted; without that copy it is kept."
+            "that files a Sent copy, the draft is deleted; without that copy it is kept. " +
+            "Over SMTP it is also kept unless every recipient was accepted and none rejected."
         ),
     },
     outputSchema: {
@@ -1819,9 +1841,17 @@ registerTool(
             : result.sentCopy === false
               ? ` (Sent-folder copy NOT filed: ${result.sentCopyError ?? "unknown error"})`
               : "";
-        const draft = draftToClean
-          ? await cleanUpDraft(draftToClean, () => result.sentCopy === true)
-          : {};
+        // A rejected recipient still needs the draft, whatever the Sent copy says.
+        const allAccepted =
+          !result.partial && !!result.accepted?.length && result.rejected?.length === 0;
+        const draft = !draftToClean
+          ? {}
+          : allAccepted
+            ? await cleanUpDraft(draftToClean, () => result.sentCopy === true)
+            : {
+                draftDeleted: false,
+                draftError: "Not every recipient was confirmed accepted; the draft was kept.",
+              };
         const delivery = result.partial
           ? smtpDeliveryNotice(result)
           : `Email sent via SMTP to ${to.join(", ")}`;
@@ -1982,13 +2012,29 @@ registerTool(
   )
 );
 
+// --- send-saved-draft ---
+
+registerTool(
+  "send-saved-draft",
+  {
+    description:
+      "Use when: previewing a current stored IMAP Drafts message, then submitting exactly its approved revision through a matching configured SMTP identity. dryRun defaults to true.\nReturns: full sender/To/Cc/Bcc/Reply-To, plain/HTML body and attachment preview with UIDVALIDITY/UID/MIME SHA-256; or explicit submitted/partial/submission_unknown/not_submitted status, accepted/rejected recipients and separate Sent-copy/cleanup results.\nDo not use when: the draft is non-IMAP, signed/encrypted, ambiguous, unpreviewable or lacks a matching IMAP/SMTP login. No AppleScript fallback.\nSafety: dryRun=false SENDS real email. Show the complete current preview and obtain explicit approval before passing its approvedSha256 and approvedUidValidity. Never retry a partial/unknown send or switch transport. Only full acknowledged acceptance permits revision-checked MOVE to Trash; MOVE support and unambiguous Trash are required for cleanup. Unverified cleanup is not confirmed removal. Repeated attempted revisions are guarded for this server process only; after restart reconcile with the provider before any retry. This tool, including preview, is disabled in no_send/read_only modes.",
+    inputSchema: SEND_SAVED_DRAFT_INPUT,
+    outputSchema: SEND_SAVED_DRAFT_OUTPUT,
+  },
+  withErrorHandling(
+    (input) => runSendSavedDraft(input, (request) => mailManager.sendSavedDraft(request)),
+    "Error sending saved draft"
+  )
+);
+
 // --- create-draft ---
 
 registerTool(
   "create-draft",
   {
     description:
-      "Use when: composing an email the user should review in Mail.app before sending — the safe default for any new message (to/cc/bcc are arrays, optional attachments). With inReplyTo/references the draft is threaded: it is composed by this server and filed over IMAP into the account's Drafts mailbox (Mail.app's AppleScript cannot set those headers), so an IMAP account is required.\nReturns: a confirmation that the draft was created, with recipients and attachment count; for a threaded draft also its Drafts mailbox, account and Message-ID (transport: imap).\nDo not use when: the user has already confirmed they want it sent now (use send-email), or is replying to an existing message (use reply-to-message with send=false — it derives recipients, threading and the quote and takes attachments).\nSafety: low risk — creates a draft only and sends nothing; the user must open Mail.app and send it themselves.",
+      "Use when: composing an email the user should review in Mail.app before sending — the safe default for any new message (to/cc/bcc are arrays, optional attachments). With inReplyTo/references the draft is threaded: it is composed by this server and filed over IMAP into the account's Drafts mailbox (Mail.app's AppleScript cannot set those headers), so an IMAP account is required.\nReturns: a confirmation that the draft was created, with recipients and attachment count; for a threaded draft also its Drafts mailbox, account and Message-ID (transport: imap).\nDo not use when: the user has already confirmed they want it sent now (use send-email), or is replying to an existing message (use reply-to-message with send=false — it derives recipients, threading and the quote and takes attachments).\nSafety: creates a draft only and sends nothing. The user can review/send in Mail.app, or use send-saved-draft with a fresh stored preview and explicit approval when matching IMAP/SMTP is configured.",
     inputSchema: {
       to: z.array(z.string()).min(1, "At least one recipient is required"),
       subject: z.string().min(1, "Subject is required"),
