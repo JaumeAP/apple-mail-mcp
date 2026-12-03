@@ -112883,7 +112883,7 @@ registerTool(
         "Send transport. 'smtp' submits clean MIME directly via SMTP, avoiding the macOS 15+ Mail.app <blockquote> wrapping (issue #12); requires APPLE_MAIL_MCP_SMTP_* env config. 'applescript' sends through Mail.app. If omitted, configured SMTP is used unless account is a Mail.app account label (for example 'Work'), which selects AppleScript. Explicit SMTP uses the configured SMTP identity; it does not resolve Mail.app account labels. Without SMTP configuration, use AppleScript."
       ),
       draftId: external_exports.string().optional().describe(
-        "The draft this email was written in (its id from list-messages or search-messages in Drafts; an imap: id is preferred). Checked before sending: it must be a draft with the same subject, or nothing is sent. After a send that files a Sent copy, the draft is deleted; without that copy it is kept."
+        "The draft this email was written in (its id from list-messages or search-messages in Drafts; an imap: id is preferred). Checked before sending: it must be a draft with the same subject, or nothing is sent. After a send that files a Sent copy, the draft is deleted; without that copy it is kept. Over SMTP it is also kept unless every recipient was accepted and none rejected."
       )
     },
     outputSchema: {
@@ -112969,7 +112969,11 @@ registerTool(
           });
         }
         const copyNote = result.sentCopy === true ? result.sentCopyAlreadyFiled ? " (Sent-folder copy already filed by the server)" : " (Sent-folder copy filed)" : result.sentCopy === false ? ` (Sent-folder copy NOT filed: ${result.sentCopyError ?? "unknown error"})` : "";
-        const draft2 = draftToClean ? await cleanUpDraft(draftToClean, () => result.sentCopy === true) : {};
+        const allAccepted = !result.partial && !!result.accepted?.length && result.rejected?.length === 0;
+        const draft2 = !draftToClean ? {} : allAccepted ? await cleanUpDraft(draftToClean, () => result.sentCopy === true) : {
+          draftDeleted: false,
+          draftError: "Not every recipient was confirmed accepted; the draft was kept."
+        };
         const delivery = result.partial ? smtpDeliveryNotice(result) : `Email sent via SMTP to ${to.join(", ")}`;
         return successResponse(`${delivery}${attachInfo}${copyNote}`, {
           ok: !result.partial,

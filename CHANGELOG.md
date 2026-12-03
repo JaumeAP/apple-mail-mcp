@@ -4,7 +4,7 @@
 
 Merges upstream 2.20.63 to 2.20.69: `send-saved-draft` (preview and send an approved stored IMAP draft; off in `no_send` and `read_only`), a per-account IMAP `from` for threaded drafts, the stop signal for stalled IMAP listings, the DeepSeek schema fix, no install-time scripts, and dependency bumps. An IMAP account entry may carry both `tlsCaFile` and `from`.
 
-Every fork behaviour is kept, including `send-email`'s own `draftId` clean-up and the Mail recovery. `build/` is regenerated.
+Every fork behaviour is kept, including `send-email`'s own `draftId` clean-up and the Mail recovery, with one change to the clean-up: over SMTP the draft is now deleted only when every recipient was accepted and none rejected. A partial send, or one that does not report acceptance, keeps the draft and says so in `draftError`. `build/` is regenerated.
 
 ## [2.20.69] - 2026-12-02
 ### Changed

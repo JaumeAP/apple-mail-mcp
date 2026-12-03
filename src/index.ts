@@ -1730,7 +1730,8 @@ registerTool(
           "The draft this email was written in (its id from list-messages or " +
             "search-messages in Drafts; an imap: id is preferred). Checked before sending: " +
             "it must be a draft with the same subject, or nothing is sent. After a send " +
-            "that files a Sent copy, the draft is deleted; without that copy it is kept."
+            "that files a Sent copy, the draft is deleted; without that copy it is kept. " +
+            "Over SMTP it is also kept unless every recipient was accepted and none rejected."
         ),
     },
     outputSchema: {
@@ -1840,9 +1841,17 @@ registerTool(
             : result.sentCopy === false
               ? ` (Sent-folder copy NOT filed: ${result.sentCopyError ?? "unknown error"})`
               : "";
-        const draft = draftToClean
-          ? await cleanUpDraft(draftToClean, () => result.sentCopy === true)
-          : {};
+        // A rejected recipient still needs the draft, whatever the Sent copy says.
+        const allAccepted =
+          !result.partial && !!result.accepted?.length && result.rejected?.length === 0;
+        const draft = !draftToClean
+          ? {}
+          : allAccepted
+            ? await cleanUpDraft(draftToClean, () => result.sentCopy === true)
+            : {
+                draftDeleted: false,
+                draftError: "Not every recipient was confirmed accepted; the draft was kept.",
+              };
         const delivery = result.partial
           ? smtpDeliveryNotice(result)
           : `Email sent via SMTP to ${to.join(", ")}`;
