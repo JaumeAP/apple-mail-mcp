@@ -5,8 +5,16 @@ const h = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock("node:child_process", () => ({ spawnSync: h.run }));
 
 import {
+  NATIVE_BODY_NODE_BUDGET,
+  NATIVE_EDITOR_TIMEOUT_MAX_MS,
+  NATIVE_EDITOR_TIMEOUT_MS,
+  NATIVE_EDITOR_TIMEOUT_PER_FILE_MS,
+  NATIVE_EDITOR_TIMEOUT_PER_LINE_MS,
+  attachNativeFiles,
   insertNativeAuthoredBody,
+  nativeAttachTimeoutMs,
   nativeEditorPreflight,
+  nativeEditorTimeoutMs,
   renderNativeAuthoredBody,
 } from "./nativeMailComposer.js";
 import {
@@ -162,7 +170,8 @@ describe("native editor process contract (no live UI)", () => {
     expect(JSON.stringify(argv)).not.toContain(input.body);
     expect(JSON.stringify(argv)).not.toContain(input.expectedSender);
     expect(options).toMatchObject({
-      timeout: 15000,
+      // Three authored lines: the base limit plus the per-line allowance.
+      timeout: NATIVE_EDITOR_TIMEOUT_MS + 3 * NATIVE_EDITOR_TIMEOUT_PER_LINE_MS,
       killSignal: "SIGKILL",
       maxBuffer: MAX_NATIVE_EDITOR_OUTPUT_BYTES,
     });
@@ -198,8 +207,10 @@ describe("native editor process contract (no live UI)", () => {
     expect(script).toContain("stage('post-cmd-up')");
     expect(script).toContain("if (Number(clipboard.changeCount) !== ownedCount) fail('clipboard')");
     expect(script).toContain("item.dataForType(type)");
-    expect(script).toContain("verifiedInsertion(beforeText, bodyText(body), input.body)");
-    expect(script.match(/events\.keyCode\(9,/g)).toHaveLength(1);
+    expect(script).toContain(`readBody(body, ${NATIVE_BODY_NODE_BUDGET}, null)`);
+    expect(script).toContain("verifyReadback(body, before, input.body)");
+    // One paste per operation: the prose, and the attachments.
+    expect(script.match(/events\.keyCode\(9,/g)).toHaveLength(2);
     expect(script).not.toMatch(/\.send\(|set content|keyCode\(48|click\(\{/);
   });
 
@@ -212,7 +223,10 @@ describe("native editor process contract (no live UI)", () => {
     );
     const subject = { AXIdentifier: "Mail.subjectField", AXValue: input.markerSubject };
     const body = { AXRole: "AXWebArea", AXDescription: "message body" };
-    const win = (elements: unknown[]) => ({ name: () => input.markerSubject, elements });
+    const win = (elements: Record<string, unknown>[]) => ({
+      name: () => input.markerSubject,
+      elements,
+    });
     const finalWindow = win([subject, body]);
     const observations = [[], [win([])], [win([subject])], [finalWindow]];
     let current = 0;
@@ -224,7 +238,8 @@ describe("native editor process contract (no live UI)", () => {
       checkMessage,
       delay,
       stage: vi.fn(),
-      descendants: (window: { elements: unknown[] }) => window.elements,
+      composerElements: (window: { elements: Record<string, unknown>[] }) =>
+        window.elements.map((element) => ({ element, role: element.AXRole ?? null })),
       attr: (element: Record<string, unknown>, key: string) => element[key] ?? null,
       fail: (code: string) => {
         throw new Error(code);
@@ -279,7 +294,8 @@ describe("native editor process contract (no live UI)", () => {
       checkMessage,
       delay,
       stage: vi.fn(),
-      descendants: (item: { elements: unknown[] }) => item.elements,
+      composerElements: (item: { elements: Record<string, unknown>[] }) =>
+        item.elements.map((element) => ({ element, role: element.AXRole ?? null })),
       attr: (element: Record<string, unknown>, key: string) => element[key] ?? null,
       fail: (code: string) => {
         throw new Error(code);
@@ -598,7 +614,7 @@ JSON.stringify({count: Number(items.count), types: ObjC.deepUnwrap(item.types).s
     insertNativeAuthoredBody(input);
     const script = h.run.mock.calls[0][1][3];
     const start = script.indexOf("if (!normalized(input.body)) return;");
-    const guard = script.slice(start, script.indexOf("var beforeText", start));
+    const guard = script.slice(start, script.indexOf("stage('body-snapshot')", start));
     expect(start).toBeGreaterThan(script.indexOf("checkFocus();"));
     expect(start).toBeLessThan(script.indexOf("stage('clipboard-snapshot')"));
     const result = runInNewContext(`(function(){${guard}; return 'would-insert';})()`, {
@@ -625,6 +641,21 @@ JSON.stringify({count: Number(items.count), types: ObjC.deepUnwrap(item.types).s
     expect(result.error).not.toContain(input.body);
     expect(result.error).not.toContain(input.expectedSender);
     expect(h.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("carries no paste-unavailable code: nothing raises it and Mail never disables Paste", () => {
+    // Mail reports its Paste menu item as enabled in every state the bridge can
+    // reach, so no check could raise this code. A paste that does nothing is
+    // caught by the readback (prose) or the element count (attachments).
+    h.run.mockReturnValue({
+      status: 0,
+      stdout: JSON.stringify({ success: false, code: "paste-unavailable" }),
+    });
+    const result = insertNativeAuthoredBody(input);
+    expect(h.run.mock.calls[0][1][3]).not.toContain("paste-unavailable");
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("Native Mail composition failed; nothing was sent.");
+    expect(result.error).not.toContain("Paste command");
   });
 
   it.each([
@@ -724,5 +755,453 @@ JSON.stringify({count: Number(items.count), types: ObjC.deepUnwrap(item.types).s
     expect(insertNativeAuthoredBody({ ...input, markerSubject: "" }).success).toBe(false);
     expect(insertNativeAuthoredBody({ ...input, expectedSender: "" }).success).toBe(false);
     expect(h.run).not.toHaveBeenCalled();
+  });
+});
+
+// A reply or forward quotes the original message into the editor, and every
+// accessibility read is an Apple Event. These tests run the production helpers
+// against a fake accessibility tree and count the reads, so the cost of one
+// composition can no longer grow with the size of the quoted history.
+describe("native editor work is bounded by the authored prose, not the quoted history", () => {
+  interface Fake {
+    AXRole: string;
+    AXValue?: unknown;
+    AXDescription?: string;
+    AXIdentifier?: string;
+    kids: Fake[];
+    expanded: number;
+    uiElements: () => Fake[];
+  }
+  const node = (role: string, kids: Fake[] = [], extra: Partial<Fake> = {}): Fake => {
+    const fake: Fake = {
+      AXRole: role,
+      kids,
+      expanded: 0,
+      uiElements: () => {
+        fake.expanded++;
+        return fake.kids;
+      },
+      ...extra,
+    };
+    return fake;
+  };
+  const text = (value: unknown) => node("AXStaticText", [], { AXValue: value });
+  const line = (value: string) => node("AXGroup", value ? [text(value)] : []);
+  /** The editor of a reply: an attribution line, then `count` quoted lines. */
+  const replyBody = (count: number) =>
+    node("AXWebArea", [
+      line("On Dec 8, 2026, Someone wrote:"),
+      node(
+        "AXGroup",
+        Array.from({ length: count }, (_, i) => line(`Quoted line ${i}`))
+      ),
+    ]);
+  /** What Cmd+Up then Paste does: one block per authored line, at the top. */
+  const paste = (body: Fake, authored: string) => {
+    body.kids = [...authored.split("\n").map(line), ...body.kids];
+  };
+  const script = () => {
+    nativeEditorPreflight();
+    return h.run.mock.calls[0][1][3] as string;
+  };
+  const readbackLogic = () => {
+    const source = script();
+    return source.slice(source.indexOf("function normalized"), source.indexOf("function address"));
+  };
+  const harness = () => {
+    const counter = { reads: 0 };
+    return {
+      counter,
+      context: {
+        attr: (element: Record<string, unknown>, name: string) => {
+          counter.reads++;
+          return element[name] ?? null;
+        },
+        fail: (code: string) => {
+          throw new Error(code);
+        },
+      },
+    };
+  };
+  /** Snapshot, paste (or tamper), then run the production readback check. */
+  const compose = (body: Fake, authored: string, change: (body: Fake) => void) => {
+    const { counter, context } = harness();
+    const before = runInNewContext(
+      `${readbackLogic()};readBody(body, ${NATIVE_BODY_NODE_BUDGET}, null)`,
+      { ...context, body }
+    );
+    change(body);
+    const verified = runInNewContext(`${readbackLogic()};verifyReadback(body, before, authored)`, {
+      ...context,
+      body,
+      before,
+      authored,
+    });
+    return { verified, before, reads: counter.reads };
+  };
+  const authored = "Hello,\n\nThank you for sending these over.\n\nBest regards,\nA. Sender";
+
+  it("finds the editor without walking into it", () => {
+    const source = script();
+    const helper = source.slice(
+      source.indexOf("function composerElements"),
+      source.indexOf("function findMarkedComposer")
+    );
+    const body = replyBody(500);
+    const subject = node("AXTextField", [], { AXIdentifier: "Mail.subjectField" });
+    const window = node("AXWindow", [node("AXGroup", [subject]), node("AXScrollArea", [body])]);
+    const { counter, context } = harness();
+    const entries = runInNewContext(`${helper};composerElements(window)`, { ...context, window });
+    expect(entries.map((entry: { role: string }) => entry.role)).toEqual([
+      "AXWindow",
+      "AXGroup",
+      "AXScrollArea",
+      "AXTextField",
+      "AXWebArea",
+    ]);
+    expect(entries[4].element).toBe(body);
+    expect(body.expanded).toBe(0);
+    expect(counter.reads).toBe(5);
+  });
+
+  it("still refuses a window with more elements than the fixed bound", () => {
+    const source = script();
+    const helper = source.slice(
+      source.indexOf("function composerElements"),
+      source.indexOf("function findMarkedComposer")
+    );
+    const window = node(
+      "AXWindow",
+      Array.from({ length: 2001 }, () => node("AXGroup"))
+    );
+    const { context } = harness();
+    expect(() =>
+      runInNewContext(`${helper};composerElements(window)`, { ...context, window })
+    ).toThrow("target");
+  });
+
+  it("reads the editor in document order and treats a static text as a leaf", () => {
+    const leaf = text("deep");
+    const body = node("AXWebArea", [
+      node("AXGroup", [node("AXGroup", [leaf]), text("second")]),
+      node("AXTextArea", [text("inside area")], { AXValue: "area" }),
+      text("last"),
+    ]);
+    const { context } = harness();
+    const read = runInNewContext(`${readbackLogic()};readBody(body, 100, null)`, {
+      ...context,
+      body,
+    });
+    expect(read).toEqual({
+      text: "deep\nsecond\narea\ninside area\nlast",
+      complete: true,
+      visited: 8,
+    });
+    expect(leaf.expanded).toBe(0);
+  });
+
+  it("stops at the node budget and at the wanted text, and says the read is partial", () => {
+    const { context } = harness();
+    const budgeted = runInNewContext(`${readbackLogic()};readBody(body, 10, null)`, {
+      ...context,
+      body: replyBody(500),
+    });
+    expect(budgeted).toMatchObject({ complete: false, visited: 10 });
+    expect(budgeted.text.startsWith("On Dec 8, 2026, Someone wrote:\nQuoted line 0")).toBe(true);
+    const wanted = runInNewContext(`${readbackLogic()};readBody(body, 1000, 31)`, {
+      ...context,
+      body: replyBody(500),
+    });
+    expect(wanted).toEqual({
+      text: "On Dec 8, 2026, Someone wrote:\nQuoted line 0",
+      complete: false,
+      visited: 6,
+    });
+  });
+
+  it("prefers the editor's own value and fails closed on a text node without one", () => {
+    const { context } = harness();
+    const direct = node("AXWebArea", [line("ignored")], { AXValue: "whole body" });
+    expect(
+      runInNewContext(`${readbackLogic()};readBody(body, 5, null)`, { ...context, body: direct })
+    ).toEqual({ text: "whole body", complete: true, visited: 1 });
+    const broken = node("AXWebArea", [text(undefined)]);
+    expect(() =>
+      runInNewContext(`${readbackLogic()};readBody(body, 5, null)`, { ...context, body: broken })
+    ).toThrow("readback");
+  });
+
+  it("verifies a small body exactly, as before", () => {
+    const signature = () => node("AXWebArea", [line(""), line("Sent from my Mac")]);
+    const ok = compose(signature(), authored, (body) => paste(body, authored));
+    expect(ok.before.complete).toBe(true);
+    expect(ok.verified).toBe(true);
+    // Exact: a change anywhere in the old body is caught, not only at its head.
+    const tampered = compose(signature(), authored, (body) => {
+      paste(body, authored);
+      body.kids[body.kids.length - 1] = line("Sent from my iPhone");
+    });
+    expect(tampered.verified).toBe(false);
+    const empty = compose(node("AXWebArea"), authored, (body) => paste(body, authored));
+    expect(empty.verified).toBe(true);
+  });
+
+  it("verifies a long quoted reply by its head, at a cost independent of the quote", () => {
+    const small = compose(replyBody(500), authored, (body) => paste(body, authored));
+    const large = compose(replyBody(5000), authored, (body) => paste(body, authored));
+    expect(small.before.complete).toBe(false);
+    expect(small.verified).toBe(true);
+    expect(large.verified).toBe(true);
+    expect(large.reads).toBe(small.reads);
+    // Two reads of a body-sized budget, not of the body.
+    expect(small.reads).toBeLessThan(6 * NATIVE_BODY_NODE_BUDGET);
+  });
+
+  it.each([
+    ["nothing was pasted", (_body: Fake) => undefined],
+    ["other prose was pasted", (body: Fake) => paste(body, "Something else entirely")],
+    ["the prose was pasted twice", (body: Fake) => paste(body, `${authored}\n${authored}`)],
+    [
+      "the prose landed after the attribution line",
+      (body: Fake) => {
+        body.kids = [body.kids[0], ...authored.split("\n").map(line), ...body.kids.slice(1)];
+      },
+    ],
+    [
+      "the paste replaced the head of the quoted history",
+      (body: Fake) => {
+        body.kids = [...authored.split("\n").map(line), ...body.kids.slice(1)];
+      },
+    ],
+    [
+      "the head of the quoted history changed",
+      (body: Fake) => {
+        paste(body, authored);
+        body.kids[authored.split("\n").length] = line("On Dec 9, 2026, Someone wrote:");
+      },
+    ],
+    [
+      "the prose was cut short",
+      (body: Fake) => paste(body, authored.split("\n").slice(0, -1).join("\n")),
+    ],
+  ])("rejects a long quoted reply when %s", (_label, change) => {
+    expect(compose(replyBody(500), authored, change).verified).toBe(false);
+  });
+
+  it("reads back long authored prose in full before reaching the quoted history", () => {
+    const long = Array.from({ length: 120 }, (_, i) => `Authored line ${i}`).join("\n");
+    expect(compose(replyBody(500), long, (body) => paste(body, long)).verified).toBe(true);
+    const wrong = long.replace("Authored line 119", "Authored line 119, edited");
+    expect(compose(replyBody(500), long, (body) => paste(body, wrong)).verified).toBe(false);
+  });
+
+  it("scales the single subprocess time limit with the authored lines, up to a ceiling", () => {
+    expect(nativeEditorTimeoutMs(0)).toBe(NATIVE_EDITOR_TIMEOUT_MS);
+    expect(nativeEditorTimeoutMs(Number.NaN)).toBe(NATIVE_EDITOR_TIMEOUT_MS);
+    expect(nativeEditorTimeoutMs(-5)).toBe(NATIVE_EDITOR_TIMEOUT_MS);
+    expect(nativeEditorTimeoutMs(10)).toBe(
+      NATIVE_EDITOR_TIMEOUT_MS + 10 * NATIVE_EDITOR_TIMEOUT_PER_LINE_MS
+    );
+    expect(nativeEditorTimeoutMs(1_000_000)).toBe(NATIVE_EDITOR_TIMEOUT_MAX_MS);
+    nativeEditorPreflight();
+    expect(h.run.mock.calls.at(-1)?.[2].timeout).toBe(NATIVE_EDITOR_TIMEOUT_MS);
+    insertNativeAuthoredBody({ ...input, body: Array(400).fill("line").join("\n") });
+    expect(h.run.mock.calls.at(-1)?.[2].timeout).toBe(NATIVE_EDITOR_TIMEOUT_MAX_MS);
+  });
+
+  it("logs one stage timeline per insertion from validated names and offsets only", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      nativeEditorPreflight();
+      expect(log).not.toHaveBeenCalled();
+      h.run.mockReturnValue({
+        status: null,
+        error: Object.assign(new Error(input.body), { code: "ETIMEDOUT" }),
+        stdout: "",
+        stderr:
+          "NATIVE_STAGE:identity@12\nNATIVE_STAGE:target-window@80\nprivate contents\n" +
+          "NATIVE_STAGE:private-stage@5\nNATIVE_STAGE:paste@99999999\nNATIVE_STAGE:readback@9041",
+      });
+      const result = insertNativeAuthoredBody(input);
+      expect(result.error).toContain("[stage=readback; runtime=timeout]");
+      expect(log).toHaveBeenCalledOnce();
+      expect(log.mock.calls[0][0]).toMatch(
+        /^\[nativeEditor\] timed out in \d+ms: identity@12 target-window@80 readback@9041$/
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+// Mail's scripting interface discards the editor's content when it adds an
+// attachment, so files are pasted into the verified editor instead. These tests
+// cover the request the bridge accepts and the check that the files arrived.
+describe("native editor attachments are pasted into the editor and verified there", () => {
+  const request = {
+    messageId: 42,
+    markerSubject: "native-compose-unique-marker",
+    expectedSender: "owner@example.com",
+    paths: ["/Users/me/Documents/report.pdf", "/Users/me/Pictures/chart.png"],
+  };
+  const script = () => {
+    nativeEditorPreflight();
+    return h.run.mock.calls[0][1][3] as string;
+  };
+  type Element = { AXDescription?: unknown };
+  const landed = (elements: Element[], before: Element[], paths: string[]) => {
+    const source = script();
+    const logic = source.slice(
+      source.indexOf("function baseName"),
+      source.indexOf("function address")
+    );
+    const call = "attachmentsLanded(describedElements(before), before.length, elements, paths)";
+    return runInNewContext(`${logic};${call}`, {
+      attr: (element: Record<string, unknown>, name: string) => element[name] ?? null,
+      elements,
+      before,
+      paths,
+    });
+  };
+  const old = Array.from({ length: 5 }, () => ({}));
+  const button = (name: string) => ({ AXDescription: `${name}, 232 KB` });
+
+  it("sends only identity, paths and a recovery token, on stdin", () => {
+    expect(attachNativeFiles(request)).toEqual({ success: true });
+    const [command, args, options] = h.run.mock.calls[0];
+    expect(command).toBe("/usr/bin/osascript");
+    expect(args.join(" ")).not.toContain("report.pdf");
+    const payload = JSON.parse(options.input);
+    expect(payload).toMatchObject({ ...request, operation: "attach" });
+    expect(payload.recoveryToken).toMatch(/^[0-9a-f-]{36}$/);
+    expect(payload).not.toHaveProperty("body");
+    expect(payload).not.toHaveProperty("html");
+    expect(options.timeout).toBe(NATIVE_EDITOR_TIMEOUT_MS + 2 * NATIVE_EDITOR_TIMEOUT_PER_FILE_MS);
+  });
+
+  it("scales the time limit with the number of files, up to the ceiling", () => {
+    expect(nativeAttachTimeoutMs(0)).toBe(NATIVE_EDITOR_TIMEOUT_MS);
+    expect(nativeAttachTimeoutMs(Number.NaN)).toBe(NATIVE_EDITOR_TIMEOUT_MS);
+    expect(nativeAttachTimeoutMs(3)).toBe(
+      NATIVE_EDITOR_TIMEOUT_MS + 3 * NATIVE_EDITOR_TIMEOUT_PER_FILE_MS
+    );
+    expect(nativeAttachTimeoutMs(10_000)).toBe(NATIVE_EDITOR_TIMEOUT_MAX_MS);
+  });
+
+  it.each([
+    ["no paths", { paths: [] }],
+    ["a relative path", { paths: ["report.pdf"] }],
+    ["a directory path", { paths: ["/Users/me/Documents/"] }],
+    ["a path with a line break", { paths: ["/Users/me/a\nb.pdf"] }],
+    ["a path with a NUL", { paths: ["/Users/me/a\0b.pdf"] }],
+    ["a non-string path", { paths: [7 as unknown as string] }],
+    ["a missing message id", { messageId: -1 }],
+    ["an empty marker", { markerSubject: "" }],
+    ["an empty sender", { expectedSender: "" }],
+  ])("refuses %s without starting the bridge", (_label, change) => {
+    expect(attachNativeFiles({ ...request, ...change }).success).toBe(false);
+    expect(h.run).not.toHaveBeenCalled();
+  });
+
+  it("keeps the attach branch free of prose, scripting attachments and a second paste", () => {
+    const source = script();
+    const branch = source.slice(
+      source.indexOf("function attachFiles() {"),
+      source.indexOf("// The parent owns restoration")
+    );
+    expect(source).toContain("if (input.operation === 'attach') { attachFiles(); return; }");
+    expect(source.indexOf("{ attachFiles(); return; }")).toBeLessThan(
+      source.indexOf("if (!normalized(input.body)) return;")
+    );
+    expect(branch).toContain("snapshotClipboard(pasteboard, input.recoveryToken)");
+    expect(branch).toContain("org.apple-mail-mcp.native-composition");
+    expect(branch).toContain("org.nspasteboard.TransientType");
+    // Cmd+Up, then exactly one Cmd+V, each behind a focus check.
+    expect(branch.match(/events\.keyCode\(126, /g)).toHaveLength(1);
+    expect(branch.match(/events\.keyCode\(9, /g)).toHaveLength(1);
+    expect(branch.indexOf("checkFocus();")).toBeLessThan(branch.indexOf("events.keyCode(126"));
+    expect(branch.indexOf("events.keyCode(9, ")).toBeLessThan(branch.indexOf("fail('attachment')"));
+    expect(branch).not.toMatch(/input\.body|input\.html|keyCode\(125/);
+    expect(source).not.toMatch(/make new attachment|mailAttachments|\.send\(/);
+  });
+
+  it("accepts files that arrived as buttons or images, wherever they sit", () => {
+    const paths = request.paths;
+    // Pasted at the top, the files come before what the editor already held.
+    expect(landed([button("report.pdf"), button("chart.png"), ...old], old, paths)).toBe(true);
+    // An image is described by its bare name and brings a control of its own.
+    expect(
+      landed([{ AXDescription: "chart.png" }, {}, button("report.pdf"), ...old], old, paths)
+    ).toBe(true);
+    // Order does not matter, and Unicode names compare in NFC.
+    expect(
+      landed([...old, button("re\u0301sume\u0301.pdf")], old, ["/tmp/r\u00e9sum\u00e9.pdf"])
+    ).toBe(true);
+  });
+
+  it.each([
+    ["nothing was added", [...old]],
+    ["only one of two files arrived", [button("report.pdf"), ...old]],
+    [
+      "the editor lost content while the files arrived",
+      [button("report.pdf"), button("chart.png"), {}],
+    ],
+    ["another file arrived instead", [button("report.pdf"), button("other.png"), ...old]],
+    [
+      "a longer name merely starts with the wanted one",
+      [button("report.pdf"), button("chart.png.exe"), ...old],
+    ],
+    ["one element is offered for two files", [button("report.pdf"), {}, ...old]],
+    [
+      "far more elements appeared than attachments can explain",
+      [
+        button("report.pdf"),
+        button("chart.png"),
+        ...Array.from({ length: 40 }, () => ({})),
+        ...old,
+      ],
+    ],
+  ])("rejects the result when %s", (_label, elements) => {
+    expect(landed(elements, old, request.paths)).toBe(false);
+  });
+
+  it("matches two files of the same name only with two elements", () => {
+    const twice = ["/a/note.txt", "/b/note.txt"];
+    expect(landed([button("note.txt"), ...old], old, twice)).toBe(false);
+    expect(landed([button("note.txt"), button("note.txt"), ...old], old, twice)).toBe(true);
+  });
+
+  it("does not count an attachment that was already in the editor", () => {
+    const held = [...old, button("report.pdf")];
+    expect(landed([{}, ...held], held, ["/x/report.pdf"])).toBe(false);
+    expect(landed([button("report.pdf"), ...held], held, ["/x/report.pdf"])).toBe(true);
+  });
+
+  it("rejects the result when a described element that was there has gone", () => {
+    const held = [...old, { AXDescription: "logo.png" }];
+    expect(
+      landed([button("report.pdf"), button("chart.png"), ...old, {}], held, request.paths)
+    ).toBe(false);
+  });
+
+  it("reports an unverified attachment with its stage and logs the timeline", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      h.run.mockReturnValue({
+        status: 0,
+        stdout: '{"success":false,"code":"attachment","stage":"attachment-readback"}',
+        stderr: "NATIVE_STAGE:attachment-paste@4263\nNATIVE_STAGE:attachment-readback@4265",
+      });
+      const result = attachNativeFiles(request);
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("could not verify the attachments");
+      expect(result.error).toContain("[stage=attachment-readback]");
+      expect(result.error).not.toContain("report.pdf");
+      expect(log.mock.calls[0][0]).toMatch(
+        /^\[nativeEditor\] finished in \d+ms: attachment-paste@4263 attachment-readback@4265$/
+      );
+    } finally {
+      log.mockRestore();
+    }
   });
 });

@@ -1,5 +1,64 @@
 ## [Unreleased]
 
+## [2.20.77-jap.1] - 2026-12-12 (JaumeAP fork)
+
+Merges upstream 2.20.70 to 2.20.77: `enable-rule`, `disable-rule` and `delete-rule` changes survive a Mail restart (2.20.71), the `native-editor` composition is bounded so replies stop timing out (2.20.74) and attaches files through the editor so the body survives (2.20.76), the unused `paste-unavailable` error is removed (2.20.77), and dependency floors for `cross-spawn` and `minimatch`.
+
+Kept from the fork: `send-email`'s own `draftId` clean-up (a numeric id, the stale-id replacement by the single draft with that subject, the Sent-copy wait, and the draft kept unless every recipient was accepted). Upstream 2.20.70 (#399, continued from #382) re-lands `draftId` with a different design (revision-pinned, `imap:` ids only, `cleanUpDraft` in `src/tools/draftCleanup.ts`); that design is not taken, and so neither are its tests. `build/` is regenerated.
+
+## [2.20.77] - 2026-12-11
+
+### Removed
+
+- **The unused `paste-unavailable` error of `composition: "native-editor"`.** The code has been in the native bridge's list of reportable errors, with a message of its own, since #337, but nothing ever raised it: there is no check of Mail's Paste command on the prose path or on the attachment path added in 2.20.76. A check would have nothing to read. Mail's Paste menu item (found by its key equivalent, `V` with no extra modifiers) reported `AXEnabled` as true in every state the bridge can reach on macOS 27.2.1 with Mail 16.0: the editor focused with a string, an empty clipboard or a file URL on the clipboard, no focused element at all, and the Edit menu open. Both paths already confirm, directly before Cmd+V, that the focused element is the `message body` web area of the marked window, and a paste that does nothing is still caught afterwards as `readback` (prose) or `attachment` (files). No behavior changes: the code could not be returned. A test in `src/services/nativeMailComposer.test.ts` asserts that the bridge script no longer names it.
+
+### Documentation
+
+- **Known Limitations: replying can replace an earlier reply draft.** Mail keeps one reply draft per original message. On macOS 27.2.1 with Mail 16.0, a second `reply-to-message` with `send: false` to the same original left only the second draft (Gmail, on the default and the `native-editor` composition), and a saved reply draft was gone after a reply to that original was sent (Exchange). The server deletes no draft on these paths.
+
+## [2.20.76] - 2026-12-10
+
+### Fixed
+
+- **`composition: "native-editor"` with `attachments` saved or sent a message with an empty body, and reported success.** The native path pasted the prose into Mail's editor and then added the files with AppleScript's `make new attachment`. Mail rebuilds the body from its scripting model when an attachment is added that way, and that model does not hold what the editor shows: for a reply opened with `reply ... with opening window` the scripting `content` is empty while the editor shows the quoted original. The body was therefore replaced by the attachments alone. On the reporting Mac (macOS 27.2.1, Mail 16.0, Exchange) a reply editor of 82 accessibility elements dropped to 3 for every placement tried (`after the last paragraph`, `after the last character`, inside `content`, no location), and the saved drafts of a reply and of a new message both held the attachments and a 2-character body. The tool answered `Reply saved as draft with 2 attachment(s)`. Attachments are now pasted into the verified editor instead: a run of the native bridge of its own puts the authorized files on the clipboard as file URLs with the same ownership token and transient markers as the prose, moves to the start of the body with Cmd+Up, pastes once, and waits up to five seconds for one new element per file, described by its name, beside everything that was already in the editor. The prose is then pasted above the files, followed by an empty line, so the message reads: authored text, files, quoted original or signature. A missing file, or an editor that lost content, fails with a new `attachment` error before anything is saved or sent. The same reply with two PDFs is now saved with its prose, its quoted original and both files, and a new message with a PDF, an image and an inline text file keeps its prose and all three. Regression coverage in `src/services/nativeMailComposer.test.ts` and `src/services/appleMailManager.nativeComposer.test.ts`, which also asserts that no script on the native path contains `make new attachment`. Fixes #408.
+
+## [2.20.75] - 2026-12-09
+
+### Changed
+- Dependency bump via Dependabot; committed bundle rebuilt. (automated)
+
+## [2.20.74] - 2026-12-08
+
+### Fixed
+
+- **`composition: "native-editor"` timed out on a reply to an ordinary email.** Every accessibility read the native bridge makes is a separate Apple Event, measured at about 18 ms each on the reporting Mac (macOS 27, Mail with an Exchange account). The bridge walked the whole compose window to find the editor, quoted original included, then read the whole body before the paste and again after it, several reads per element. A reply's editor holds the quoted original, so the work grew with that message while the subprocess had a fixed 15 seconds. A reply to a business email whose quoted body was only 96 accessibility elements failed every time with `[stage=readback; runtime=timeout]`. The prose had already been pasted correctly; only the verification ran out of time, and each attempt left a composer behind under its temporary `MCP Native ...` subject with no attachments. The bridge now treats a web area as a leaf while it looks for the editor, so the quoted history is never walked to find it. The body is read in document order within a budget of 40 nodes. A body that fits (a new message, with or without a signature) is still read whole and compared exactly, as before. A larger one is verified by its head: the editor must start with exactly the authored prose, followed at a node boundary by the unchanged beginning of what was there before. Cmd+Up collapses the selection to the start of the body before the paste, so a paste cannot replace content beyond that head. Because each authored line is read back, the time limit is now 15 seconds plus 200 ms per authored line, capped at 60 seconds. The same reply now completes with 401 reads in 8.2 seconds and saves its draft with both attachments. Each insertion also writes one line to stderr with the stage names and their millisecond offsets (fixed names and integers only), since a timeout was reported by its last stage alone, which says where the budget ran out but not which stage spent it. Fixes #406. Regression coverage in `src/services/nativeMailComposer.test.ts` runs the production helpers against a fake accessibility tree and asserts that the number of reads is the same for a 500-line and a 5,000-line quoted message.
+
+## [2.20.73] - 2026-12-08
+
+### Security
+
+- **minimatch floor raised to `>=11.0.10 <12`** (both the 3.x and 10.x override keys) for GHSA-3924-r96c-gp9w (low, proto key bypasses cache-key weighting in the shared matcher cache; Dependabot alert #56), fixed in 11.0.10. Dev-only install-tree fix: minimatch is reached via eslint and typescript-eslint and is not in the shipped bundle, so `build/` is byte-identical. 11.0.11 (published 2026-12-07) is still inside the 7-day `minimumReleaseAge` soak, so the floor stops at 11.0.10; no carve-out was used.
+
+## [2.20.72] - 2026-12-06
+
+### Security
+
+- **cross-spawn floored at `>=7.1.2 <8`** for GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh (high) and GHSA-w3gc-668g-rf8f (high), all fixed in 7.1.1; the tree held 7.0.6. Reached via `@modelcontextprotocol/sdk` (its stdio client transport, which this server does not import, so cross-spawn is absent from `build/`) and dev-only via eslint. 7.1.2 had cleared the 7-day `minimumReleaseAge` soak; no carve-out was used. Two-sided range, so it stays on the 7.x major.
+
+## [2.20.71] - 2026-12-04
+
+### Fixed
+
+- **`enable-rule`, `disable-rule` and `delete-rule` changes now survive a Mail restart.** Mail holds those changes only in memory and writes its rules to disk when some rule's name changes, so a deleted rule came back, and a disabled one was enabled again, after a normal quit or a reboot, while every call had reported success. Each of the three now renames the first remaining rule away and straight back after the change, which makes Mail save. The original name is restored even if the second rename fails, and a failed flush never fails the call. With no rule left (the last one deleted) there is nothing to rename, so that case still depends on Mail's own save. Reported with the exact rename workaround by @marat-y (#400); not verified against live Mail.app in this headless run.
+
+## [2.20.70] - 2026-12-03
+
+### Added
+
+- **`send-email` takes a `draftId` and moves that draft to Trash after the send.** The draft must be given by its `imap:` id to be removed. It is checked before anything is sent (an active draft in the account's Drafts mailbox with the same subject, or nothing is sent) and its UIDVALIDITY and MIME SHA-256 are pinned. It is removed only after SMTP accepted every recipient and filed a Sent copy, through the same helper as `send-saved-draft`: revision rechecked under the mailbox lock, server-side MOVE only, verified readback. `draftDeleted: true` means a verified removal; otherwise `draftError` says why, and `draftDeleted` is omitted when the removal is unconfirmed. A partial or unknown send, a numeric id and a Mail.app send keep the draft. A failing clean-up never turns a send that already went out into an error.
+
+Carried forward from #382 (@JaumeAP) as a continuation: the recovery commit that PR also carried stays in #381.
+
 ## [2.20.69-jap.1] - 2026-12-03 (JaumeAP fork)
 
 Merges upstream 2.20.63 to 2.20.69: `send-saved-draft` (preview and send an approved stored IMAP draft; off in `no_send` and `read_only`), a per-account IMAP `from` for threaded drafts, the stop signal for stalled IMAP listings, the DeepSeek schema fix, no install-time scripts, and dependency bumps. An IMAP account entry may carry both `tlsCaFile` and `from`.
@@ -7,7 +66,9 @@ Merges upstream 2.20.63 to 2.20.69: `send-saved-draft` (preview and send an appr
 Every fork behaviour is kept, including `send-email`'s own `draftId` clean-up and the Mail recovery, with one change to the clean-up: over SMTP the draft is now deleted only when every recipient was accepted and none rejected. A partial send, or one that does not report acceptance, keeps the draft and says so in `draftError`. `build/` is regenerated.
 
 ## [2.20.69] - 2026-12-02
+
 ### Changed
+
 - Dependency bump via Dependabot; committed bundle rebuilt. (automated)
 
 ## [2.20.68] - 2026-12-01
@@ -29,7 +90,9 @@ Every fork behaviour is kept, including `send-email`'s own `draftId` clean-up an
 - **`list-messages` could hold every later tool call hostage when the IMAP server stalled.** Its IMAP path ran with no stop signal, and for both `list-messages` and `search-messages` the stages before the per-mailbox loop — the connect, the liveness NOOP on a kept-alive connection, and the mailbox LIST — were not bounded by one either. When Gmail stopped answering mid-handshake or mid-command, the call kept running after the MCP client had timed out, holding the serial gate. Every retry queued behind it and timed out in turn: a scheduled triage run on 2026-11-30 aborted after four consecutive 10s timeouts on one INBOX, even though the same mailbox answered a direct IMAP session in under a second. `list-messages` now uses the same cancel-or-deadline stop as `search-messages` (`APPLE_MAIL_MCP_SEARCH_DEADLINE_MS`, default 45s, measured from arrival). A stalled connect has its socket closed, and a stalled NOOP or LIST abandons the connection without a logout that would queue behind it. The call then returns at once with `partial: true` and `timedOutMailboxes` naming the mailbox it never reached. A stopped connect is also dropped from the single-flight map, so the next call reconnects instead of joining the dead handshake, and a late completion is closed rather than pooled over the new connection. Regression coverage is in `src/services/imapClient.listStall.test.ts`. One existing expectation changed: a search cancelled before it starts now reports `timedOutMailboxes: ["*"]`, because the mailbox LIST is no longer awaited once the call has stopped.
 
 ## [2.20.65] - 2026-11-25
+
 ### Changed
+
 - Dependency bump via Dependabot; committed bundle rebuilt. (automated)
 
 ## [2.20.64] - 2026-11-24
@@ -56,7 +119,9 @@ Merges upstream 2.20.58 to 2.20.62. Where both sides had solved the same problem
 Kept from the fork: `sync-mail`, `restart-mail`, the default-sender lookup, the TLS certificate fix, `tlsCaFile` and the localized special mailbox fix. Upstream also takes dependency bumps: `nodemailer` 10.5.0, `typescript-eslint` 8.72.2 and `vite` 8.3.8. `build/` is regenerated.
 
 ## [2.20.62] - 2026-11-18
+
 ### Changed
+
 - Dependency bump via Dependabot; committed bundle rebuilt. (automated)
 
 ## [2.20.57-jap.4] - 2026-11-19 (JaumeAP fork)

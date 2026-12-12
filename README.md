@@ -601,6 +601,21 @@ With `draftId` (the draft the message was written in, checked to carry the same 
 }
 ```
 
+##### Deleting the draft after the send (`draftId`)
+
+Pass `draftId` (the id of the draft the message was written in, from `list-messages` or
+`search-messages` on Drafts) to have the draft moved to Trash once the mail has gone out.
+Only an `imap:` id can be removed. It is checked **before** sending: it must name an active
+draft in the account's Drafts mailbox with the same subject, or nothing is sent, and its
+UIDVALIDITY and MIME SHA-256 are pinned. After the send, the draft goes only when SMTP
+accepted every recipient and filed a Sent copy, using the same cleanup as `send-saved-draft`:
+the revision is rechecked under the mailbox lock (server-side MOVE required) and the removal
+is read back. The result carries `draftDeleted: true` only for a verified removal.
+Otherwise `draftError` says why; `draftDeleted` is `false` when the draft was kept and
+omitted when the removal is unconfirmed. A partial or unknown send, a numeric id and a
+Mail.app (AppleScript) send always keep the draft. A failing clean-up never turns a send
+that went out into an error, so do not resend because of it.
+
 ##### Threading headers (`inReplyTo` / `references`)
 
 `send-email` and `create-draft` accept caller-built threading headers (2.20.0, #267) for
@@ -2508,6 +2523,7 @@ The entrypoint is written as:
 | Attachment save path restrictions                                            | `save-attachment` saves only into Downloads, Desktop, Documents, iCloud Drive, CloudStorage or temp directories (plus `APPLE_MAIL_MCP_ATTACHMENT_SAVE_ROOTS`); protected and hidden paths, traversal and overwrites are refused                                                                                                                                                                                                                                                                                                                                                                      |
 | Attachment count limit                                                       | `send-email` and `create-draft` accept a maximum of 20 file attachments                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Attachment fetch size                                                        | `fetch-attachment` refuses inline results over 3 MiB on either backend. IMAP `save-attachment` retains its separate 25 MiB download limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Replying can replace an earlier reply draft                                  | Mail.app keeps one reply draft per original message, on both the default and the `native-editor` composition. Observed on macOS 27.2.1 with Mail 16.0: a second `reply-to-message` with `send: false` to the same original leaves only the second draft in Drafts (Gmail), and a saved reply draft is gone after a reply to that original is sent (Exchange). The server deletes no draft on these paths; Mail does. A reply made through this server can therefore remove a reply draft already saved for that message, so check Drafts before replying to a message that may have one.             |
 
 ### Mail.app `<blockquote>` wrapping on macOS 15+ (workaround in v1.6.0)
 

@@ -43,8 +43,10 @@ overrides:
   # in 11.0.7) and GHSA-c859-jr93-m5j4 (moderate, fixed in 11.0.8). 11.0.9 is
   # past the 7-day soak; 11.0.10 (published 2026-11-30) is not, so the floor
   # stops at 11.0.9 and no minimumReleaseAgeExclude carve-out is used.
-  "minimatch@>=3.0.0 <4": ">=11.0.9 <12"
-  "minimatch@>=10.0.0 <11": ">=11.0.9 <12"
+  # 2026-12-08: floor raised to 11.0.10 for GHSA-3924-r96c-gp9w (low); 11.0.11
+  # (published 2026-12-07) is still inside the soak, so the floor stops at 11.0.10.
+  "minimatch@>=3.0.0 <4": ">=11.0.10 <12"
+  "minimatch@>=10.0.0 <11": ">=11.0.10 <12"
   # GHSA-rmxm-3fg6-px4f (moderate): serveStatic double-decode, fixed in 2.1.3
   # (published 2026-09-29, past the 7-day soak). This was an EXACT pin
   # (`2.0.10`), which is a ceiling: it held the tree on the vulnerable version
@@ -64,6 +66,14 @@ overrides:
   # Reached via @modelcontextprotocol/sdk -> express, the HTTP transport this
   # stdio server never enters. Two-sided range, never an exact pin (see fast-uri).
   body-parser: ">=2.4.0 <3"
+  # GHSA-ghv9-86vm-4v8m (critical) + GHSA-m6qr-m48x-3xhh (high) +
+  # GHSA-w3gc-668g-rf8f (high), all fixed in 7.1.1; floored on 7.1.2 (published
+  # 2026-11-29, past the 7-day minimumReleaseAge soak above on 2026-12-06 -- no
+  # minimumReleaseAgeExclude was used). Reached via @modelcontextprotocol/sdk
+  # (its stdio CLIENT transport, which this server never imports) and dev-only via
+  # eslint. Two-sided per-major range per the fast-uri precedent -- 8.x is a
+  # separate major and is deliberately excluded.
+  cross-spawn: ">=7.1.2 <8"
   # GHSA-mh99-v99m-4gvg: floor each brace-expansion major independently on its
   # own complete (sequence-bounded) release. The bounds must be two-sided —
   # a bare "<5.0.9" also matches 1.1.18 and 2.1.4 under semver and would drag

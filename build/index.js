@@ -52673,7 +52673,7 @@ var require_imap_flow = __commonJS({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/addressparser/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/addressparser/index.js
 function _domainAt(address) {
   const literal2 = address.charAt(address.length - 1) === "]" ? DOMAIN_LITERAL_TAIL.exec(address) : null;
   return literal2 ? address.length - literal2[1].length - 1 : address.lastIndexOf("@");
@@ -53202,7 +53202,7 @@ function addressparser(str2, options) {
 }
 var TOKEN_OPERATOR, TOKEN_NO_BREAK, TOKEN_DIRTY, TOKEN_ESCAPES, TOKEN_STARTS_ESCAPED, TokenList, DOMAIN_LITERAL_TAIL, HAS_WHITESPACE, QUOTED_LOCAL_ADDR, ADDR_SPEC, LITERAL_ADDR_SPEC, QUOTED_LOCAL_DOMAIN, LOOSE_ADDR_SPEC, LOOSE_TEXT_ADDR, LEADING_QUOTED_STRING, ASCII_ATEXT, Tokenizer, addressparser_default;
 var init_addressparser = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/addressparser/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/addressparser/index.js"() {
     TOKEN_OPERATOR = 1;
     TOKEN_NO_BREAK = 2;
     TOKEN_DIRTY = 4;
@@ -53569,7 +53569,7 @@ var init_addressparser = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/punycode/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/punycode/index.js
 function error62(type) {
   throw new RangeError(errors[type]);
 }
@@ -53615,7 +53615,7 @@ function ucs2decode(string4) {
 }
 var maxInt, base, tMin, tMax, skew, damp, initialBias, initialN, delimiter, regexPunycode, regexNonASCII, regexSeparators, errors, baseMinusTMin, floor, stringFromCharCode, basicToDigit, digitToBasic, adapt, decode3, encode3, toUnicode, toASCII;
 var init_punycode = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/punycode/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/punycode/index.js"() {
     maxInt = 2147483647;
     base = 36;
     tMin = 1;
@@ -53786,7 +53786,7 @@ var init_punycode = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/url.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/shared/url.js
 import net from "node:net";
 import urllib from "node:url";
 function stripSurroundingWhitespace(input2) {
@@ -53850,7 +53850,7 @@ function normalizeHostname(raw, href) {
 }
 var SLASHLESS_AUTHORITY, LEGACY_TRIM, AUTHORITY, FORBIDDEN_HOST_CHARS, CONTROL_CHARS, parse3, resolve;
 var init_url = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/url.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/shared/url.js"() {
     init_punycode();
     SLASHLESS_AUTHORITY = /^([a-zA-Z][a-zA-Z0-9+.-]*:)(?!\/\/)([\s\S]+)$/;
     LEGACY_TRIM = /^[\x00-\x20\u00a0\ufeff]+/;
@@ -53925,11 +53925,11 @@ var init_url = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/cookies.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/fetch/cookies.js
 import net2 from "node:net";
 var SESSION_TIMEOUT, Cookies, cookies_default;
 var init_cookies = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/cookies.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/fetch/cookies.js"() {
     init_url();
     SESSION_TIMEOUT = 1800;
     Cookies = class {
@@ -54150,20 +54150,20 @@ var init_cookies = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/package-info.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/package-info.js
 var name, version2, homepage;
 var init_package_info = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/package-info.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/package-info.js"() {
     name = "nodemailer";
-    version2 = "10.6.1";
+    version2 = "10.6.2";
     homepage = "https://nodemailer.com/";
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/errors.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/errors.js
 var ECONNECTION, ETIMEDOUT, ESOCKET, EENVELOPE, EMESSAGE, EOTP, ESTREAM, EABORT, ENOAUTH, EOAUTH2, EMAXLIMIT, EMAXRECIPIENTS, ESENDMAIL, ESES, ECONFIG, EPROXY, EFILEACCESS, EURLACCESS, EFETCH, createAbortError, isTransientError, isPermanentResponseCode, ERR_ACCESS_DENIED;
 var init_errors = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/errors.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/errors.js"() {
     ECONNECTION = "ECONNECTION";
     ETIMEDOUT = "ETIMEDOUT";
     ESOCKET = "ESOCKET";
@@ -54195,10 +54195,10 @@ var init_errors = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/objects.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/shared/objects.js
 var isProtoKey, copyOwnKeys;
 var init_objects = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/objects.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/shared/objects.js"() {
     isProtoKey = (key) => key === "__proto__";
     copyOwnKeys = (target, source, skip) => {
       Object.keys(source || {}).forEach((key) => {
@@ -54212,7 +54212,7 @@ var init_objects = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/fetch/index.js
 import http from "node:http";
 import https from "node:https";
 import zlib from "node:zlib";
@@ -54492,7 +54492,7 @@ function nmfetch(url2, options) {
 }
 var MAX_REDIRECTS, DEFAULT_TIMEOUT, DEFAULT_MAX_TIME, DEFAULT_MAX_BYTES, TLS_OPTION_KEYS, fetch_default;
 var init_fetch = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/fetch/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/fetch/index.js"() {
     init_url();
     init_cookies();
     init_package_info();
@@ -54532,7 +54532,7 @@ var init_fetch = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/shared/index.js
 import util2 from "node:util";
 import fs from "node:fs";
 import dns from "node:dns";
@@ -54732,7 +54732,7 @@ function normalizeDomain(domain2, toUnicode2) {
 }
 var DNS_TTL, CACHE_CLEANUP_INTERVAL, MAX_CACHE_SIZE, lastCacheCleanup, networkInterfaces, networkInterfacesRead, _readNetworkInterfaces, isFamilySupported, resolve2, dnsCache, formatDNSValue, resolveHostname, parseConnectionUrl, _logFunc, getLogger, callbackPromise, parseDataURI, assign, encodeXText, streamErrors, URL_PARSER_UNSAFE, MAX_DOMAIN_LENGTH, MAX_LABEL_LENGTH;
 var init_shared = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/shared/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/shared/index.js"() {
     init_url();
     init_fetch();
     init_errors();
@@ -55148,7 +55148,7 @@ var init_shared = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js
 import path from "node:path";
 function detectMimeType(filename) {
   if (!filename) {
@@ -55185,7 +55185,7 @@ function detectExtension(mimeType) {
 }
 var defaultMimeType, defaultExtension, mimeTypes, extensions;
 var init_mime_types = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-funcs/mime-types.js"() {
     defaultMimeType = "application/octet-stream";
     defaultExtension = "bin";
     mimeTypes = /* @__PURE__ */ new Map([
@@ -57241,7 +57241,7 @@ var init_mime_types = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/base64/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/base64/index.js
 import { Transform } from "node:stream";
 function encode4(buffer) {
   if (typeof buffer === "string") {
@@ -57276,7 +57276,7 @@ function wrapBuffer(src, lineLength, final) {
 }
 var Encoder;
 var init_base64 = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/base64/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/base64/index.js"() {
     Encoder = class extends Transform {
       constructor(options) {
         super();
@@ -57342,7 +57342,7 @@ var init_base64 = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/qp/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/qp/index.js
 import { Transform as Transform2 } from "node:stream";
 function encode5(buffer) {
   return encodeBytes(typeof buffer === "string" ? Buffer.from(buffer, "utf-8") : buffer);
@@ -57447,7 +57447,7 @@ function checkRanges(nr, ranges) {
 }
 var MIN_LINE_LENGTH, QP_RANGES, QP_LITERAL, HEX_DIGITS, isWhitespace, ENCODE_SLICE_SIZE, Encoder2;
 var init_qp = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/qp/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/qp/index.js"() {
     MIN_LINE_LENGTH = 4;
     QP_RANGES = [
       [9],
@@ -57551,7 +57551,7 @@ var init_qp = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-funcs/index.js
 function isPlainText(value, isParam) {
   const re = isParam ? /[\x00-\x1f\x7f"\u0080-\uFFFF]/ : /[\x00-\x08\x0b\x0c\x0e-\x1f\u0080-\uFFFF]/;
   return typeof value === "string" && !re.test(value);
@@ -58074,7 +58074,7 @@ function safeEncodeURIComponent(str2) {
 }
 var VALID_ENCODED_WORD, LENIENT_ENCODED_WORD, TOKEN;
 var init_mime_funcs = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-funcs/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-funcs/index.js"() {
     init_base64();
     init_qp();
     init_mime_types();
@@ -58085,11 +58085,11 @@ var init_mime_funcs = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/last-newline.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-node/last-newline.js
 import { Transform as Transform3 } from "node:stream";
 var LastNewline;
 var init_last_newline = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/last-newline.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-node/last-newline.js"() {
     LastNewline = class extends Transform3 {
       constructor() {
         super();
@@ -58119,11 +58119,11 @@ var init_last_newline = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-windows.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-node/le-windows.js
 import { Transform as Transform4 } from "node:stream";
 var LeWindows;
 var init_le_windows = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-windows.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-node/le-windows.js"() {
     LeWindows = class extends Transform4 {
       constructor(options) {
         super(options);
@@ -58161,11 +58161,11 @@ var init_le_windows = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-unix.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-node/le-unix.js
 import { Transform as Transform5 } from "node:stream";
 var LeUnix;
 var init_le_unix = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/le-unix.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-node/le-unix.js"() {
     LeUnix = class extends Transform5 {
       constructor(options) {
         super(options);
@@ -58196,7 +58196,7 @@ var init_le_unix = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-node/index.js
 import crypto from "node:crypto";
 import fs2 from "node:fs";
 import { PassThrough as PassThrough2, finished as finished2, pipeline } from "node:stream";
@@ -58227,7 +58227,7 @@ function _stripBoundaryControls(value) {
 }
 var FORMATTED_HEADERS, ATEXT, DOT_ATOM, QUOTED_STRING, PLAIN_ADDRESS, DOMAIN_LITERAL_TAIL2, PIPELINE_NOOP, MimeNode, mime_node_default;
 var init_mime_node = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mime-node/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mime-node/index.js"() {
     init_shared();
     init_mime_funcs();
     init_qp();
@@ -58705,7 +58705,16 @@ var init_mime_node = __esm({
         this._processFuncs.push(processFunc);
       }
       stream(outputStream, options, done) {
-        const transferEncoding = this.getTransferEncoding();
+        let transferEncoding;
+        let headers2 = "";
+        try {
+          transferEncoding = this.getTransferEncoding();
+          if (!this._raw) {
+            headers2 = this.buildHeaders();
+          }
+        } catch (err) {
+          return done(err);
+        }
         let activeStreams = [];
         let returned = false;
         const callback = (err) => {
@@ -58831,7 +58840,7 @@ var init_mime_node = __esm({
             finished2(raw, { writable: false }, (err) => err ? callback(err) : finalize2());
           });
         } else {
-          outputStream.write(this.buildHeaders() + "\r\n\r\n");
+          outputStream.write(headers2 + "\r\n\r\n");
           setImmediate(sendContent);
         }
       }
@@ -59203,7 +59212,7 @@ var init_mime_node = __esm({
           case "Message-ID":
           case "In-Reply-To":
           case "Content-ID":
-            value = (value || "").toString().replace(/\r?\n|\r/g, " ").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
+            value = (value || "").toString().replace(/\r?\n|\r/g, " ").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim();
             if (value.charAt(0) !== "<") {
               value = "<" + value;
             }
@@ -59436,7 +59445,7 @@ var init_mime_node = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mail-composer/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mail-composer/index.js
 function isContentObject(value) {
   const content3 = value;
   return typeof value === "object" && !!(content3.content || content3.path || content3.href || content3.raw);
@@ -59495,7 +59504,7 @@ function otpError(message) {
 }
 var MailComposer, mail_composer_default;
 var init_mail_composer = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mail-composer/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mail-composer/index.js"() {
     init_mime_node();
     init_mime_funcs();
     init_errors();
@@ -59986,7 +59995,7 @@ var init_mail_composer = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/message-parser.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/dkim/message-parser.js
 import { Transform as Transform6 } from "node:stream";
 function _trimFieldName(str2) {
   let start = 0;
@@ -60001,7 +60010,7 @@ function _trimFieldName(str2) {
 }
 var MessageParser, message_parser_default;
 var init_message_parser = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/message-parser.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/dkim/message-parser.js"() {
     MessageParser = class extends Transform6 {
       constructor(options) {
         super(options);
@@ -60129,12 +60138,12 @@ var init_message_parser = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js
 import { Transform as Transform7 } from "node:stream";
 import crypto2 from "node:crypto";
 var CHAR_CR, CHAR_LF, CHAR_SPACE, CHAR_TAB, CRLF, EMPTY_LINES, RelaxedBody, relaxed_body_default;
 var init_relaxed_body = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/dkim/relaxed-body.js"() {
     CHAR_CR = 13;
     CHAR_LF = 10;
     CHAR_SPACE = 32;
@@ -60256,7 +60265,7 @@ var init_relaxed_body = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/sign.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/dkim/sign.js
 import crypto3 from "node:crypto";
 function unsupportedHashAlgoError(hashAlgo) {
   const err = new Error('Unsupported DKIM hash algorithm "' + hashAlgo + '"');
@@ -60333,7 +60342,7 @@ function relaxedHeaderLine(line) {
 }
 var sign_default;
 var init_sign = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/sign.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/dkim/sign.js"() {
     init_shared();
     init_mime_funcs();
     init_errors();
@@ -60343,14 +60352,14 @@ var init_sign = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/dkim/index.js
 import { PassThrough as PassThrough3 } from "node:stream";
 import fs3 from "node:fs";
 import path2 from "node:path";
 import crypto4 from "node:crypto";
 var DKIM_ALGO, MAX_MESSAGE_SIZE, DKIMSigner, DKIM, dkim_default;
 var init_dkim = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/dkim/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/dkim/index.js"() {
     init_message_parser();
     init_relaxed_body();
     init_sign();
@@ -60567,7 +60576,7 @@ var init_dkim = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js
 import net5 from "node:net";
 import tls from "node:tls";
 function httpProxyClient(proxyUrl, destinationPort, destinationHost, tlsOptions, callback) {
@@ -60697,7 +60706,7 @@ function httpProxyClient(proxyUrl, destinationPort, destinationHost, tlsOptions,
 }
 var MAX_RESPONSE_HEADER_BYTES, unbracket, http_proxy_client_default;
 var init_http_proxy_client = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-connection/http-proxy-client.js"() {
     init_url();
     init_errors();
     MAX_RESPONSE_HEADER_BYTES = 64 * 1024;
@@ -60706,10 +60715,10 @@ var init_http_proxy_client = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/mail-message.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mailer/mail-message.js
 var hasOwn, MailMessage;
 var init_mail_message = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/mail-message.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mailer/mail-message.js"() {
     init_shared();
     init_mime_node();
     init_mime_funcs();
@@ -60750,6 +60759,44 @@ var init_mail_message = __esm({
         return resolveContent(data, key, policy, callback);
       }
       resolveAll(callback) {
+        let keys;
+        try {
+          keys = this._prepareResolve();
+        } catch (err) {
+          return callback(err);
+        }
+        let pos = 0;
+        const resolveNext = () => {
+          if (pos >= keys.length) {
+            return callback(null, this.data);
+          }
+          const args = keys[pos++];
+          if (!args[0] || !args[0][args[1]]) {
+            return resolveNext();
+          }
+          resolveContent(...args, { disableFileAccess: this.data.disableFileAccess, disableUrlAccess: this.data.disableUrlAccess }, (err, value) => {
+            if (err) {
+              return callback(err);
+            }
+            const node2 = {
+              content: value
+            };
+            if (args[0][args[1]] && typeof args[0][args[1]] === "object" && !Buffer.isBuffer(args[0][args[1]])) {
+              copyOwnKeys(node2, args[0][args[1]], (key) => key in node2 || ["content", "path", "href", "raw"].includes(key));
+            }
+            args[0][args[1]] = node2;
+            resolveNext();
+          });
+        };
+        setImmediate(() => resolveNext());
+      }
+      /**
+       * Fills in the attachment defaults, parses the address fields and lists the content values
+       * resolveAll has to resolve
+       *
+       * @internal
+       */
+      _prepareResolve() {
         const keys = [
           [this.data, "html"],
           [this.data, "text"],
@@ -60797,30 +60844,7 @@ var init_mail_message = __esm({
             this.data[address] = this.data[address].shift();
           }
         });
-        let pos = 0;
-        const resolveNext = () => {
-          if (pos >= keys.length) {
-            return callback(null, this.data);
-          }
-          const args = keys[pos++];
-          if (!args[0] || !args[0][args[1]]) {
-            return resolveNext();
-          }
-          resolveContent(...args, { disableFileAccess: this.data.disableFileAccess, disableUrlAccess: this.data.disableUrlAccess }, (err, value) => {
-            if (err) {
-              return callback(err);
-            }
-            const node2 = {
-              content: value
-            };
-            if (args[0][args[1]] && typeof args[0][args[1]] === "object" && !Buffer.isBuffer(args[0][args[1]])) {
-              copyOwnKeys(node2, args[0][args[1]], (key) => key in node2 || ["content", "path", "href", "raw"].includes(key));
-            }
-            args[0][args[1]] = node2;
-            resolveNext();
-          });
-        };
-        setImmediate(() => resolveNext());
+        return keys;
       }
       /**
        * Destroys the content streams of the message once sending failed. A stream that was not
@@ -60853,63 +60877,76 @@ var init_mail_message = __esm({
           }
           data.envelope = envelope;
           data.messageId = messageId;
-          ["html", "text", "watchHtml", "amp"].forEach((key) => {
-            if (data[key] && data[key].content) {
-              if (typeof data[key].content === "string") {
-                data[key] = data[key].content;
-              } else if (Buffer.isBuffer(data[key].content)) {
-                data[key] = data[key].content.toString();
-              }
-            }
-          });
-          if (data.icalEvent && Buffer.isBuffer(data.icalEvent.content)) {
-            data.icalEvent.content = data.icalEvent.content.toString("base64");
-            data.icalEvent.encoding = "base64";
-          }
-          if (data.alternatives && data.alternatives.length) {
-            data.alternatives.forEach((alternative) => {
-              if (alternative && alternative.content && Buffer.isBuffer(alternative.content)) {
-                alternative.content = alternative.content.toString("base64");
-                alternative.encoding = "base64";
-              }
-            });
-          }
-          if (data.attachments && data.attachments.length) {
-            data.attachments.forEach((attachment) => {
-              if (attachment && attachment.content && Buffer.isBuffer(attachment.content)) {
-                attachment.content = attachment.content.toString("base64");
-                attachment.encoding = "base64";
-              }
-            });
-          }
-          data.normalizedHeaders = {};
-          Object.keys(data.headers || {}).forEach((key) => {
-            if (isProtoKey(key)) {
-              return;
-            }
-            let value = [].concat(data.headers[key] || []).shift();
-            value = value && value.value || value;
-            if (value) {
-              if (["references", "in-reply-to", "message-id", "content-id"].includes(key)) {
-                value = this.message.encodeHeaderValue(key, value);
-              }
-              data.normalizedHeaders[key] = value;
-            }
-          });
-          if (data.list && typeof data.list === "object") {
-            const listHeaders = this._getListHeaders(data.list);
-            listHeaders.forEach((entry) => {
-              data.normalizedHeaders[entry.key] = entry.value.map((val) => val && val.value || val).join(", ");
-            });
-          }
-          if (data.references) {
-            data.normalizedHeaders.references = this.message.encodeHeaderValue("references", data.references);
-          }
-          if (data.inReplyTo) {
-            data.normalizedHeaders["in-reply-to"] = this.message.encodeHeaderValue("in-reply-to", data.inReplyTo);
+          try {
+            this._normalizeResolved(data);
+          } catch (err2) {
+            return callback(err2);
           }
           return callback(null, data);
         });
+      }
+      /**
+       * Turns the resolved message data into its JSON form: content as text or base64 and the
+       * headers the message is going to carry
+       *
+       * @internal
+       */
+      _normalizeResolved(data) {
+        ["html", "text", "watchHtml", "amp"].forEach((key) => {
+          if (data[key] && data[key].content) {
+            if (typeof data[key].content === "string") {
+              data[key] = data[key].content;
+            } else if (Buffer.isBuffer(data[key].content)) {
+              data[key] = data[key].content.toString();
+            }
+          }
+        });
+        if (data.icalEvent && Buffer.isBuffer(data.icalEvent.content)) {
+          data.icalEvent.content = data.icalEvent.content.toString("base64");
+          data.icalEvent.encoding = "base64";
+        }
+        if (data.alternatives && data.alternatives.length) {
+          data.alternatives.forEach((alternative) => {
+            if (alternative && alternative.content && Buffer.isBuffer(alternative.content)) {
+              alternative.content = alternative.content.toString("base64");
+              alternative.encoding = "base64";
+            }
+          });
+        }
+        if (data.attachments && data.attachments.length) {
+          data.attachments.forEach((attachment) => {
+            if (attachment && attachment.content && Buffer.isBuffer(attachment.content)) {
+              attachment.content = attachment.content.toString("base64");
+              attachment.encoding = "base64";
+            }
+          });
+        }
+        data.normalizedHeaders = {};
+        Object.keys(data.headers || {}).forEach((key) => {
+          if (isProtoKey(key)) {
+            return;
+          }
+          let value = [].concat(data.headers[key] || []).shift();
+          value = value && value.value || value;
+          if (value) {
+            if (["references", "in-reply-to", "message-id", "content-id"].includes(key)) {
+              value = this.message.encodeHeaderValue(key, value);
+            }
+            data.normalizedHeaders[key] = value;
+          }
+        });
+        if (data.list && typeof data.list === "object") {
+          const listHeaders = this._getListHeaders(data.list);
+          listHeaders.forEach((entry) => {
+            data.normalizedHeaders[entry.key] = entry.value.map((val) => val && val.value || val).join(", ");
+          });
+        }
+        if (data.references) {
+          data.normalizedHeaders.references = this.message.encodeHeaderValue("references", data.references);
+        }
+        if (data.inReplyTo) {
+          data.normalizedHeaders["in-reply-to"] = this.message.encodeHeaderValue("in-reply-to", data.inReplyTo);
+        }
       }
       setMailerHeader() {
         if (!this.message || !this.data.xMailer) {
@@ -60988,7 +61025,7 @@ var init_mail_message = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mailer/index.js
 import { EventEmitter } from "node:events";
 import util3 from "node:util";
 import net6 from "node:net";
@@ -60999,7 +61036,7 @@ function isAbortSignal(value) {
 }
 var DEFAULT_MAX_RECIPIENTS, Mail, mailer_default;
 var init_mailer = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/mailer/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/mailer/index.js"() {
     init_shared();
     init_mime_types();
     init_mail_composer();
@@ -61394,11 +61431,11 @@ var init_mailer = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js
 import { Transform as Transform8 } from "node:stream";
 var INSERT_LF, INSERT_LF_DOT, INSERT_CR, INSERT_DOT, DataStream;
 var init_data_stream = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-connection/data-stream.js"() {
     INSERT_LF = Buffer.from("\n");
     INSERT_LF_DOT = Buffer.from("\n.");
     INSERT_CR = Buffer.from("\r");
@@ -61485,7 +61522,7 @@ var init_data_stream = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js
 function sesRegion(host) {
   const labels = host.toLowerCase().replace(/\.$/, "").split(".");
   const domain2 = labels.slice(-2).join(".");
@@ -61511,14 +61548,14 @@ function parseServerMessageId(response, host) {
 }
 var OUTLOOK_REPLY, SES_REPLY, AWS_REGION;
 var init_server_message_id = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-connection/server-message-id.js"() {
     OUTLOOK_REPLY = /^250 2\.0\.0 OK (<[^<>\s]+\.prod\.outlook\.com>)/i;
     SES_REPLY = /^250 Ok ([0-9a-f]+(?:-[0-9a-f]+)+)$/i;
     AWS_REGION = /^[a-z]{2}(?:-[a-z]+)+-\d+$/;
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-connection/index.js
 import { EventEmitter as EventEmitter2 } from "node:events";
 import net7 from "node:net";
 import tls2 from "node:tls";
@@ -61560,7 +61597,7 @@ function maskAuthCommand(cmd) {
 }
 var CONNECTION_TIMEOUT, SOCKET_TIMEOUT, GREETING_TIMEOUT, DNS_TIMEOUT, CLOSE_TIMEOUT, KEEPALIVE_DELAY, TEARDOWN_NOOP, MAX_RESPONSE_SIZE, SMTPConnection, smtp_connection_default;
 var init_smtp_connection = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-connection/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-connection/index.js"() {
     init_package_info();
     init_data_stream();
     init_shared();
@@ -63268,12 +63305,12 @@ var init_smtp_connection = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/xoauth2/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/xoauth2/index.js
 import { Stream } from "node:stream";
 import crypto7 from "node:crypto";
 var XOAuth2, xoauth2_default;
 var init_xoauth2 = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/xoauth2/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/xoauth2/index.js"() {
     init_fetch();
     init_shared();
     init_errors();
@@ -63607,11 +63644,11 @@ var init_xoauth2 = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js
 import { EventEmitter as EventEmitter3 } from "node:events";
 var PoolResource;
 var init_pool_resource = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-pool/pool-resource.js"() {
     init_smtp_connection();
     init_shared();
     init_xoauth2();
@@ -63913,10 +63950,10 @@ var init_pool_resource = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/services.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/well-known/services.js
 var services;
 var init_services = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/services.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/well-known/services.js"() {
     services = {
       "126": {
         "description": "126 Mail (NetEase)",
@@ -63990,6 +64027,12 @@ var init_services = __esm({
         "host": "smtp.bol.com.br",
         "port": 587,
         "requireTLS": true
+      },
+      "Coss": {
+        "description": "coss.com",
+        "host": "smtp.coss.com",
+        "port": 465,
+        "secure": true
       },
       "DebugMail": {
         "description": "DebugMail (email testing service)",
@@ -64345,6 +64388,12 @@ var init_services = __esm({
         "port": 465,
         "secure": true
       },
+      "Rasket": {
+        "description": "Rasket",
+        "host": "smtp.rasket.com",
+        "port": 465,
+        "secure": true
+      },
       "Resend": {
         "description": "Resend",
         "host": "smtp.resend.com",
@@ -64617,7 +64666,7 @@ var init_services = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/well-known/index.js
 function normalizeKey(key) {
   return key.replace(/[^a-zA-Z0-9.-]/g, "").toLowerCase();
 }
@@ -64636,7 +64685,7 @@ function wellKnown(key) {
 }
 var normalized;
 var init_well_known = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/well-known/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/well-known/index.js"() {
     init_services();
     normalized = {};
     Object.keys(services).forEach((key) => {
@@ -64653,11 +64702,11 @@ var init_well_known = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-pool/index.js
 import { EventEmitter as EventEmitter4 } from "node:events";
 var REQUEUE_BASE_DELAY, REQUEUE_MAX_DELAY, SMTPPool, smtp_pool_default;
 var init_smtp_pool = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-pool/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-pool/index.js"() {
     init_pool_resource();
     init_smtp_connection();
     init_well_known();
@@ -64898,7 +64947,8 @@ var init_smtp_pool = __esm({
         }
         const entry = connection.queueEntry = this._queue.shift();
         entry.resource = connection;
-        entry.messageId = (connection.queueEntry.mail.message.getHeader("message-id") || "").replace(/[<>\s]/g, "");
+        const messageId = connection.queueEntry.mail.message.getHeader("message-id");
+        entry.messageId = typeof messageId === "string" ? messageId.replace(/[<>\s]/g, "") : "";
         connection.available = false;
         this.logger.debug({
           tnx: "pool",
@@ -65223,11 +65273,11 @@ var init_smtp_pool = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-transport/index.js
 import { EventEmitter as EventEmitter5 } from "node:events";
 var MESSAGE_AUTH_KEYS, SMTPTransport, smtp_transport_default;
 var init_smtp_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/smtp-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/smtp-transport/index.js"() {
     init_smtp_connection();
     init_well_known();
     init_shared();
@@ -65567,12 +65617,12 @@ var init_smtp_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/sendmail-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/sendmail-transport/index.js
 import { spawn } from "node:child_process";
 import { pipeline as pipeline2 } from "node:stream";
 var STDIN_ERROR_EXIT_WAIT, SendmailTransport, sendmail_transport_default;
 var init_sendmail_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/sendmail-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/sendmail-transport/index.js"() {
     init_package_info();
     init_shared();
     init_errors();
@@ -65741,10 +65791,10 @@ var init_sendmail_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/stream-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/stream-transport/index.js
 var StreamTransport, stream_transport_default;
 var init_stream_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/stream-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/stream-transport/index.js"() {
     init_package_info();
     init_shared();
     init_le_windows();
@@ -65838,10 +65888,10 @@ var init_stream_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/json-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/json-transport/index.js
 var JSONTransport, json_transport_default;
 var init_json_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/json-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/json-transport/index.js"() {
     init_package_info();
     init_shared();
     JSONTransport = class {
@@ -65898,7 +65948,7 @@ var init_json_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/ses-transport/index.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/ses-transport/index.js
 import EventEmitter6 from "node:events";
 function tagSesError(err) {
   if (err && typeof err === "object" && !err.code) {
@@ -65908,7 +65958,7 @@ function tagSesError(err) {
 }
 var SESTransport, ses_transport_default;
 var init_ses_transport = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/ses-transport/index.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/ses-transport/index.js"() {
     init_package_info();
     init_shared();
     init_errors();
@@ -65918,7 +65968,7 @@ var init_ses_transport = __esm({
       constructor(options) {
         super();
         if (!options || !options.SES || !options.SES.sesClient) {
-          const error63 = new Error("Missing SES configuration, expecting { sesClient, SendEmailCommand } from @aws-sdk/client-sesv2, see https://nodemailer.com/transports/ses/");
+          const error63 = new Error("Missing SES configuration, expecting { sesClient, SendEmailCommand } from @aws-sdk/client-sesv2, see https://nodemailer.com/transports/ses");
           error63.code = ECONFIG;
           throw error63;
         }
@@ -66090,7 +66140,7 @@ var init_ses_transport = __esm({
   }
 });
 
-// node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/nodemailer.js
+// node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/nodemailer.js
 function createTransport(transporter, defaults) {
   let options;
   if (
@@ -66116,7 +66166,7 @@ function createTransport(transporter, defaults) {
     } else if (options.SES) {
       const ses = options.SES;
       if (ses.ses && ses.aws) {
-        const error63 = new Error("Using legacy SES configuration, expecting @aws-sdk/client-sesv2, see https://nodemailer.com/transports/ses/");
+        const error63 = new Error("Using legacy SES configuration, expecting @aws-sdk/client-sesv2, see https://nodemailer.com/transports/ses");
         error63.code = ECONFIG;
         throw error63;
       }
@@ -66213,7 +66263,7 @@ function getTestMessageUrl(info) {
 }
 var etherealApi, etherealWeb, etherealApiKey, etherealCache, testAccount, nodemailer, nodemailer_default;
 var init_nodemailer = __esm({
-  "node_modules/.pnpm/nodemailer@10.6.1/node_modules/nodemailer/dist/esm/nodemailer.js"() {
+  "node_modules/.pnpm/nodemailer@10.6.2/node_modules/nodemailer/dist/esm/nodemailer.js"() {
     init_mailer();
     init_shared();
     init_smtp_pool();
@@ -101659,6 +101709,25 @@ function recoverNativeClipboard(output2, token) {
 
 // src/services/nativeMailComposer.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
+var NATIVE_BODY_NODE_BUDGET = 40;
+var NATIVE_EDITOR_TIMEOUT_MS = 15e3;
+var NATIVE_EDITOR_TIMEOUT_PER_LINE_MS = 200;
+var NATIVE_EDITOR_TIMEOUT_MAX_MS = 6e4;
+function nativeEditorTimeoutMs(lines) {
+  const extra = Number.isSafeInteger(lines) && lines > 0 ? lines : 0;
+  return Math.min(
+    NATIVE_EDITOR_TIMEOUT_MAX_MS,
+    NATIVE_EDITOR_TIMEOUT_MS + NATIVE_EDITOR_TIMEOUT_PER_LINE_MS * extra
+  );
+}
+var NATIVE_EDITOR_TIMEOUT_PER_FILE_MS = 2e3;
+function nativeAttachTimeoutMs(files) {
+  const extra = Number.isSafeInteger(files) && files > 0 ? files : 0;
+  return Math.min(
+    NATIVE_EDITOR_TIMEOUT_MAX_MS,
+    NATIVE_EDITOR_TIMEOUT_MS + NATIVE_EDITOR_TIMEOUT_PER_FILE_MS * extra
+  );
+}
 function renderNativeAuthoredBody(body) {
   const entities = {
     "&": "&amp;",
@@ -101676,8 +101745,9 @@ ObjC.import('AppKit');
 ObjC.import('ApplicationServices');
 ObjC.import('CoreServices');
 ObjC.bindFunction('AEDeterminePermissionToAutomateTarget', ['int', ['void *', 'unsigned int', 'unsigned int', 'bool']]);
-var currentStage = 'startup', focusFailure = null, targetFailure = null;
-function stage(value) { currentStage = value; console.log('NATIVE_STAGE:' + value); }
+var currentStage = 'startup', focusFailure = null, targetFailure = null, startedAt = Date.now();
+// The offset is milliseconds since startup: fixed stage names and integers only.
+function stage(value) { currentStage = value; console.log('NATIVE_STAGE:' + value + '@' + (Date.now() - startedAt)); }
 function emit(record) {
   var data = $(JSON.stringify(record) + '\n').dataUsingEncoding($.NSUTF8StringEncoding);
   $.NSFileHandle.fileHandleWithStandardOutput.writeData(data);
@@ -101713,12 +101783,17 @@ function preflight() {
 function attr(element, name) {
   try { return element.attributes.byName(name).value(); } catch (_) { return null; }
 }
-function descendants(root) {
+// Every accessibility read is an Apple Event, and a reply's quoted history can
+// hold hundreds of nodes. Walking it made the cost of one composition grow with
+// the size of the original message until the bridge timed out. A web area is
+// therefore returned as a leaf: its contents are never walked to find it.
+function composerElements(root) {
   var result = [], pending = [root];
   while (pending.length) {
-    var element = pending.shift();
-    result.push(element);
+    var element = pending.shift(), role = attr(element, 'AXRole');
+    result.push({element: element, role: role});
     if (result.length > 2000) fail('target');
+    if (role === 'AXWebArea') continue;
     try { pending = pending.concat(element.uiElements()); } catch (_) {}
   }
   return result;
@@ -101737,22 +101812,22 @@ function findMarkedComposer(process, input, checkMessage) {
     if (windows.length !== 1) {
       targetFailure = windows.length === 0 ? 'window-missing' : 'window-ambiguous';
     } else {
-      var window = windows[0], elements = descendants(window);
-      var subjects = elements.filter(function (element) {
-        return attr(element, 'AXIdentifier') === 'Mail.subjectField' &&
-          attr(element, 'AXValue') === input.markerSubject;
+      var window = windows[0], entries = composerElements(window);
+      var subjects = entries.filter(function (entry) {
+        return attr(entry.element, 'AXIdentifier') === 'Mail.subjectField' &&
+          attr(entry.element, 'AXValue') === input.markerSubject;
       });
       if (subjects.length !== 1) {
         targetFailure = subjects.length === 0 ? 'subject-missing' : 'subject-ambiguous';
       } else {
         stage('target-body');
-        var bodies = elements.filter(function (element) {
-          return attr(element, 'AXRole') === 'AXWebArea' &&
-            attr(element, 'AXDescription') === 'message body';
+        var bodies = entries.filter(function (entry) {
+          return entry.role === 'AXWebArea' &&
+            attr(entry.element, 'AXDescription') === 'message body';
         });
         if (bodies.length === 1) {
           targetFailure = null;
-          return {window: window, subject: subjects[0], body: bodies[0]};
+          return {window: window, subject: subjects[0].element, body: bodies[0].element};
         }
         targetFailure = bodies.length === 0 ? 'body-missing' : 'body-ambiguous';
       }
@@ -101767,17 +101842,93 @@ function verifiedInsertion(before, after, authored) {
   return added.length > 0 && newText.length > oldText.length &&
     newText === normalized(added + '\n' + oldText);
 }
-function bodyText(body) {
+// For a body too large to read whole: the editor must now start with exactly
+// the authored prose, followed at a node boundary by the unchanged head of what
+// was there before. Cmd+Up collapses the selection to the start of the body, so
+// a paste cannot replace content beyond that head.
+function verifiedHead(beforeHead, afterHead, authored) {
+  var added = normalized(authored), newText = normalized(afterHead);
+  var expected = normalized(added + '\n' + normalized(beforeHead));
+  return added.length > 0 && (newText === expected || newText.indexOf(expected + ' ') === 0);
+}
+// Editor text in document order, reading at most nodeBudget nodes. complete
+// says the whole body was read. With wantChars the read also stops once that
+// much normalized text is in hand. A static text is a leaf and is not expanded.
+function readBody(body, nodeBudget, wantChars) {
   var direct = attr(body, 'AXValue');
-  if (typeof direct === 'string' && direct.length) return direct;
-  return descendants(body).filter(function (element) {
-    var role = attr(element, 'AXRole');
-    return role === 'AXStaticText' || role === 'AXTextArea';
-  }).map(function (element) {
-    var value = attr(element, 'AXValue');
-    if (typeof value !== 'string') fail('readback');
-    return value;
-  }).join('\n');
+  if (typeof direct === 'string' && direct.length) return {text: direct, complete: true, visited: 1};
+  var parts = [], visited = 0, stack = [body];
+  while (stack.length) {
+    if (visited >= nodeBudget) return {text: parts.join('\n'), complete: false, visited: visited};
+    var element = stack.pop(), role = attr(element, 'AXRole');
+    visited++;
+    if (role === 'AXStaticText' || role === 'AXTextArea') {
+      var value = attr(element, 'AXValue');
+      if (typeof value !== 'string') fail('readback');
+      parts.push(value);
+      if (wantChars !== null && normalized(parts.join('\n')).length >= wantChars) {
+        return {text: parts.join('\n'), complete: false, visited: visited};
+      }
+      if (role === 'AXStaticText') continue;
+    }
+    var children = [];
+    try { children = element.uiElements(); } catch (_) {}
+    for (var i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+  }
+  return {text: parts.join('\n'), complete: true, visited: visited};
+}
+// Read the body after the paste and compare it with what was read before.
+// A body read whole before the paste is read whole again and must match
+// exactly. Otherwise only its head was read, and the head must match.
+function verifyReadback(body, before, authored) {
+  var lines = String(authored).split('\n').length, allowance = 8 * lines + 40;
+  if (before.complete) {
+    var whole = readBody(body, before.visited + allowance, null);
+    return whole.complete && verifiedInsertion(before.text, whole.text, authored);
+  }
+  var want = normalized(normalized(authored) + '\n' + normalized(before.text)).length + 1;
+  var head = readBody(body, before.visited + allowance, want);
+  return verifiedHead(before.text, head.text, authored);
+}
+function baseName(path) {
+  var parts = String(path).split('/');
+  return parts[parts.length - 1].normalize('NFC');
+}
+// Files are pasted at the top of the body, before the prose goes in above
+// them, so they end up between the authored text and a quoted original. Each
+// becomes a button, or an image, described by the file name ("name, size" for
+// a button). Every file must be matched by a description of its own that was
+// not in the editor before, and nothing that was there may have gone. Mail's
+// scripting interface cannot be used instead: adding an attachment through it
+// rebuilds the body from the scripting model, which does not hold what the
+// editor shows, and so discards the pasted prose and the quoted original.
+function describedElements(elements) {
+  var described = [];
+  for (var i = 0; i < elements.length; i++) {
+    var text = attr(elements[i], 'AXDescription');
+    if (typeof text === 'string' && text.length) described.push(text.normalize('NFC'));
+  }
+  return described;
+}
+function attachmentsLanded(before, beforeCount, elements, paths) {
+  var added = elements.length - beforeCount;
+  if (added < paths.length || added > 8 * paths.length + 16) return false;
+  var described = describedElements(elements);
+  for (var i = 0; i < before.length; i++) {
+    var kept = described.indexOf(before[i]);
+    if (kept < 0) return false;
+    described.splice(kept, 1);
+  }
+  return paths.every(function (path) {
+    var name = baseName(path);
+    for (var j = 0; j < described.length; j++) {
+      if (described[j] === name || described[j].indexOf(name + ', ') === 0) {
+        described.splice(j, 1);
+        return true;
+      }
+    }
+    return false;
+  });
 }
 function address(value) {
   var text = String(value).trim(), match = text.match(/<([^<>]+)>$/);
@@ -101879,8 +102030,10 @@ function main(input) {
     fail('focus');
   }
   checkFocus();
+  if (input.operation === 'attach') { attachFiles(); return; }
   if (!normalized(input.body)) return;
-  var beforeText = bodyText(body);
+  stage('body-snapshot');
+  var before = readBody(body, ${NATIVE_BODY_NODE_BUDGET}, null);
   stage('clipboard-snapshot');
   var clipboard = $.NSPasteboard.generalPasteboard;
   var recovery = snapshotClipboard(clipboard, input.recoveryToken);
@@ -101918,7 +102071,51 @@ function main(input) {
     stage('readback');
     checkFocus();
     if (Number(clipboard.changeCount) !== ownedCount) fail('clipboard');
-    if (!verifiedInsertion(beforeText, bodyText(body), input.body)) fail('readback');
+    if (!verifyReadback(body, before, input.body)) fail('readback');
+  }
+  // Declared after the prose path; a function declaration is hoisted.
+  function attachFiles() {
+    stage('attachment-snapshot');
+    var present = body.entireContents();
+    var existing = present.length, known = describedElements(present);
+    var pasteboard = $.NSPasteboard.generalPasteboard;
+    var saved = snapshotClipboard(pasteboard, input.recoveryToken);
+    emit(saved);
+    stage('attachment-write');
+    var files = $.NSMutableArray.alloc.init;
+    input.paths.forEach(function (path) { files.addObject($.NSURL.fileURLWithPath(path)); });
+    // An item of its own carries the ownership token and the transient markers,
+    // so recovery and clipboard utilities treat this write like the prose one.
+    var owner = $.NSPasteboardItem.alloc.init;
+    if (!owner.setStringForType('', 'org.nspasteboard.TransientType') ||
+        !owner.setStringForType('', 'org.nspasteboard.AutoGeneratedType') ||
+        !owner.setStringForType(input.recoveryToken, 'org.apple-mail-mcp.native-composition')) fail('clipboard');
+    files.addObject(owner);
+    if (Number(pasteboard.changeCount) !== saved.originalCount) fail('clipboard');
+    pasteboard.clearContents;
+    var held = Number(pasteboard.changeCount);
+    emit({kind: 'clipboard-cleared', count: held});
+    var written = pasteboard.writeObjects(files);
+    held = Number(pasteboard.changeCount);
+    emit({kind: 'clipboard-owned', count: held});
+    if (!written || Number(pasteboard.pasteboardItems.count) !== input.paths.length + 1) fail('clipboard');
+    stage('attachment-cmd-up');
+    checkFocus();
+    events.keyCode(126, {using: ['command down']});
+    checkFocus();
+    if (Number(pasteboard.changeCount) !== held) fail('clipboard');
+    stage('attachment-paste');
+    events.keyCode(9, {using: ['command down']});
+    stage('attachment-readback');
+    // Mail reads the files after the paste returns. Wait for them, never paste twice.
+    var landed = false;
+    for (var wait = 0; wait < 20 && !landed; wait++) {
+      delay(0.25);
+      landed = attachmentsLanded(known, existing, body.entireContents(), input.paths);
+    }
+    checkFocus();
+    if (Number(pasteboard.changeCount) !== held) fail('clipboard');
+    if (!landed) fail('attachment');
   }
   // The parent owns restoration, including after a timeout. A child cannot
   // safely recover from being killed halfway through its own restoration.
@@ -101929,7 +102126,7 @@ try {
   main(JSON.parse(text));
   JSON.stringify({success: true});
 } catch (error) {
-  var allowed = ['accessibility', 'automation', 'automation-unavailable', 'identity', 'target', 'focus', 'clipboard', 'restore', 'readback', 'paste-unavailable'];
+  var allowed = ['accessibility', 'automation', 'automation-unavailable', 'identity', 'target', 'focus', 'clipboard', 'restore', 'readback', 'attachment'];
   JSON.stringify({success: false, code: allowed.indexOf(error.message) >= 0 ? error.message : 'bridge',
     stage: currentStage, focus: focusFailure || undefined, target: targetFailure || undefined,
     runtime: typeof error.errorNumber === 'number' ? error.errorNumber : undefined});
@@ -101944,31 +102141,64 @@ var ERRORS = {
   focus: "Native Mail composition lost the verified composer or body focus; nothing was sent.",
   clipboard: "Native Mail composition stopped because the clipboard could not be preserved or changed unexpectedly.",
   restore: "Native Mail composition could not restore the previous clipboard; nothing was sent.",
-  "paste-unavailable": "Mail's Paste command is unavailable for the verified editor; nothing was sent.",
   readback: "Native Mail composition could not verify the inserted prose; nothing was sent.",
+  attachment: "Native Mail composition could not verify the attachments in the editor; nothing was sent. Inspect the marked draft before retrying.",
   bridge: "Native Mail composition failed; nothing was sent. Inspect the marked draft and clipboard before retrying."
 };
-function runNativeEditor(payload) {
+var NATIVE_STAGES = [
+  "startup",
+  "preflight",
+  "identity",
+  "target-window",
+  "target-body",
+  "focus",
+  "body-snapshot",
+  "clipboard-snapshot",
+  "clipboard-write",
+  "pre-cmd-up",
+  "post-cmd-up",
+  "paste",
+  "readback",
+  "clipboard-restore",
+  "attachment-snapshot",
+  "attachment-write",
+  "attachment-cmd-up",
+  "attachment-paste",
+  "attachment-readback"
+];
+function logStageTimeline(stderr, outcome, elapsedMs) {
+  const timeline = [...stderr.matchAll(/NATIVE_STAGE:([a-z-]+)@(\d{1,7})(?!\d)/g)].filter((match) => NATIVE_STAGES.includes(match[1])).map((match) => `${match[1]}@${match[2]}`).join(" ");
+  if (timeline) console.error(`[nativeEditor] ${outcome} in ${elapsedMs}ms: ${timeline}`);
+}
+function runNativeEditor(payload, timeoutMs = NATIVE_EDITOR_TIMEOUT_MS) {
   try {
+    const started = Date.now();
     const result = spawnSync4(
       "/usr/bin/osascript",
       ["-l", "JavaScript", "-e", NATIVE_EDITOR_SCRIPT],
       {
         input: JSON.stringify(payload),
         encoding: "utf8",
-        timeout: 15e3,
+        timeout: timeoutMs,
         killSignal: "SIGKILL",
         maxBuffer: MAX_NATIVE_EDITOR_OUTPUT_BYTES,
         stdio: ["pipe", "pipe", "pipe"]
       }
     );
+    const timedOut = !!result.error && "code" in result.error && result.error.code === "ETIMEDOUT";
+    if (payload.operation === "insert" || payload.operation === "attach") {
+      logStageTimeline(
+        result.stderr ?? "",
+        timedOut ? "timed out" : result.error || result.status !== 0 ? "failed" : "finished",
+        Date.now() - started
+      );
+    }
     if (!recoverNativeClipboard(result.stdout ?? "", payload.recoveryToken)) {
       return { success: false, error: ERRORS.restore };
     }
     if (result.error || result.status !== 0) {
       const stages = [...(result.stderr ?? "").matchAll(/NATIVE_STAGE:([a-z-]+)/g)];
       const stage = stages.at(-1)?.[1];
-      const timedOut = result.error && "code" in result.error && result.error.code === "ETIMEDOUT";
       return {
         success: false,
         error: ERRORS.bridge + diagnostic(stage, timedOut ? "timeout" : void 0)
@@ -101984,22 +102214,7 @@ function runNativeEditor(payload) {
   }
 }
 function diagnostic(stage, runtime, focus, target) {
-  const stages = [
-    "startup",
-    "preflight",
-    "identity",
-    "target-window",
-    "target-body",
-    "focus",
-    "clipboard-snapshot",
-    "clipboard-write",
-    "pre-cmd-up",
-    "post-cmd-up",
-    "paste",
-    "readback",
-    "clipboard-restore"
-  ];
-  if (typeof stage !== "string" || !stages.includes(stage)) return "";
+  if (typeof stage !== "string" || !NATIVE_STAGES.includes(stage)) return "";
   const detail = runtime === "timeout" || typeof runtime === "number" && Number.isInteger(runtime) ? `; runtime=${runtime}` : "";
   const focusDetail = typeof focus === "string" && [
     "foreground",
@@ -102031,13 +102246,34 @@ function insertNativeAuthoredBody(input2) {
     return { success: false, error: ERRORS.identity };
   }
   const body = input2.body.normalize("NFC").replace(/\r\n?/g, "\n");
-  return runNativeEditor({
-    ...input2,
-    body,
-    recoveryToken: randomUUID2(),
-    operation: "insert",
-    html: renderNativeAuthoredBody(body)
-  });
+  return runNativeEditor(
+    {
+      ...input2,
+      body,
+      recoveryToken: randomUUID2(),
+      operation: "insert",
+      html: renderNativeAuthoredBody(body)
+    },
+    nativeEditorTimeoutMs(body.split("\n").length)
+  );
+}
+function attachNativeFiles(input2) {
+  if (!Number.isSafeInteger(input2.messageId) || input2.messageId < 0 || typeof input2.markerSubject !== "string" || !input2.markerSubject || typeof input2.expectedSender !== "string" || !input2.expectedSender || !Array.isArray(input2.paths) || input2.paths.length === 0 || input2.paths.some(
+    (path3) => typeof path3 !== "string" || !path3.startsWith("/") || path3.endsWith("/") || path3.includes("\0") || /[\n\r]/.test(path3)
+  )) {
+    return { success: false, error: ERRORS.identity };
+  }
+  return runNativeEditor(
+    {
+      messageId: input2.messageId,
+      markerSubject: input2.markerSubject,
+      expectedSender: input2.expectedSender,
+      paths: input2.paths,
+      recoveryToken: randomUUID2(),
+      operation: "attach"
+    },
+    nativeAttachTimeoutMs(input2.paths.length)
+  );
 }
 
 // src/services/appleMailManager.ts
@@ -104794,6 +105030,22 @@ function mailboxPathFragment(mailboxVar, outputVar) {
           set _pathParent to _pathNext
         end repeat`;
 }
+function ruleFlushFragment() {
+  return `
+        try
+          if (count of rules) > 0 then
+            set _flushName to name of rule 1
+            set _flushTmp to _flushName & " (saving)"
+            set name of rule 1 to _flushTmp
+            delay 1
+            set name of (first rule whose name is _flushTmp) to _flushName
+          end if
+        on error
+          try
+            set name of (first rule whose name is _flushTmp) to _flushName
+          end try
+        end try`;
+}
 function mailboxLookupFragment(collExpr, path3, outputVar, hintIndex) {
   const safePath = escapeForAppleScript(path3);
   const hint = hintIndex === void 0 ? "" : `
@@ -107363,13 +107615,7 @@ ${indent}end try${this.sanitizeFragment("_uacct", indent)}${this.sanitizeFragmen
     }
     const mat = materializeAttachments(attachments);
     try {
-      const appendCommands = buildAttachmentCommands(mat.paths);
-      const attachmentCommands = mat.paths.length ? `set _nativeExpectedAttachments to (count of attachments of content of _nativeMessage) + ${mat.paths.length}
-          tell _nativeMessage
-            ${appendCommands}
-          end tell
-          ${attachmentSettleBlock("_nativeMessage", mat.paths.length).replace(`attachCount >= ${mat.paths.length}`, "attachCount >= _nativeExpectedAttachments")}
-          if attachCount < _nativeExpectedAttachments then error "Native attachments did not finish loading; compose retained."` : "";
+      const attachmentPaths = mat.paths.map((filePath) => resolveAttachmentReadPath(filePath));
       const marker = `MCP Native ${randomUUID3()}`;
       const endMarker = `:native-end:${randomUUID3()}`;
       const safeMarker = escapeForAppleScript(marker);
@@ -107425,10 +107671,20 @@ end try`
           error: "Native compose returned an invalid identity; compose retained for inspection."
         };
       }
+      if (attachmentPaths.length) {
+        const attached = attachNativeFiles({
+          messageId,
+          markerSubject: marker,
+          expectedSender,
+          paths: attachmentPaths
+        });
+        if (!attached.success) return attached;
+      }
       const inserted = insertNativeAuthoredBody({
         messageId,
         markerSubject: marker,
-        body,
+        body: attachmentPaths.length && body.trim() ? `${body.replace(/\s+$/, "")}
+` : body,
         expectedSender
       });
       if (!inserted.success) return inserted;
@@ -107443,8 +107699,6 @@ end try`
       const finalized = executeAppleScript(
         buildAppLevelScript(`try
         ${guard}
-        ${attachmentCommands}
-        ${mat.paths.length ? guard : ""}
         set subject of _nativeMessage to (${nativeTextLiteral(originalSubject)})
         ${mode === "send" ? 'set _nativeSent to send _nativeMessage\nif _nativeSent is not true then error "Mail did not accept the native send; inspect the compose before retrying."' : draftSaveBlock("_nativeMessage")}
         return "native-finalized"
@@ -109555,6 +109809,7 @@ end tell`;
         repeat with r in rules
           if name of r is "${safeName}" then
             set enabled of r to ${enabled}
+${ruleFlushFragment()}
             return "ok"
           end if
         end repeat
@@ -109658,6 +109913,7 @@ ${actionStmts.join("\n")}
         set matches to (every rule whose name is "${safeName}")
         if (count of matches) is 0 then return "error:Rule not found"
         delete (every rule whose name is "${safeName}")
+${ruleFlushFragment()}
         return "ok"
       on error errMsg
         return "error:" & errMsg
