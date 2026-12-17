@@ -110760,7 +110760,7 @@ async function readOriginalForForward(deps, id) {
       const source = await deps.imapSource(id);
       const original = parseOriginalHeaders(source.raw);
       if (source.subject !== void 0) original.subject = source.subject;
-      return { original, plainText: extractTextBody(source.raw) ?? "" };
+      return { original, plainText: extractTextBody(source.raw) };
     } catch {
       return null;
     }
@@ -110816,7 +110816,7 @@ function otherOwnRecipient(deps, original, cfg) {
 async function forwardComposeBody(deps, id, body, hasAttachments = false) {
   if (!body && !hasAttachments) return body;
   const source = await readOriginalForForward(deps, id);
-  return source ? buildForwardBody(source.original, source.plainText, body) : body;
+  return source ? buildForwardBody(source.original, requireForwardText(source.plainText), body) : body;
 }
 async function runCompose(deps, args) {
   const { id, send, transport: transport2, attachments } = args;
@@ -110878,11 +110878,7 @@ async function runCompose(deps, args) {
         throw new Error(
           `The original message was written to ${other}, not to the configured SMTP identity. Omit transport to ${verb} it from that address through Mail.app.`
         );
-      if (other) {
-        if (args.kind === "forward" && (args.body || attachmentCount))
-          requireForwardText(smtpOriginal.plainText);
-        smtp = false;
-      }
+      if (other) smtp = false;
     } catch (error63) {
       return smtpFailure(error63);
     }

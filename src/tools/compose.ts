@@ -171,13 +171,13 @@ function requireForwardText(plainText: string | null): string {
 async function readOriginalForForward(
   deps: ComposeDeps,
   id: string
-): Promise<{ original: OriginalHeaders; plainText: string } | null> {
+): Promise<{ original: OriginalHeaders; plainText: string | null } | null> {
   if (decodeImapId(id)) {
     try {
       const source = await deps.imapSource(id);
       const original = parseOriginalHeaders(source.raw);
       if (source.subject !== undefined) original.subject = source.subject;
-      return { original, plainText: extractTextBody(source.raw) ?? "" };
+      return { original, plainText: extractTextBody(source.raw) };
     } catch {
       return null;
     }
@@ -271,7 +271,9 @@ async function forwardComposeBody(
 ): Promise<string | undefined> {
   if (!body && !hasAttachments) return body;
   const source = await readOriginalForForward(deps, id);
-  return source ? buildForwardBody(source.original, source.plainText, body) : body;
+  return source
+    ? buildForwardBody(source.original, requireForwardText(source.plainText), body)
+    : body;
 }
 
 async function runCompose(deps: ComposeDeps, args: ComposeArgs): Promise<ToolResponse> {
@@ -345,12 +347,7 @@ async function runCompose(deps: ComposeDeps, args: ComposeArgs): Promise<ToolRes
         throw new Error(
           `The original message was written to ${other}, not to the configured SMTP identity. Omit transport to ${verb} it from that address through Mail.app.`
         );
-      if (other) {
-        // A body or files make Mail.app replace the forward's own content with the quoted text.
-        if (args.kind === "forward" && (args.body || attachmentCount))
-          requireForwardText(smtpOriginal.plainText);
-        smtp = false;
-      }
+      if (other) smtp = false;
     } catch (error) {
       return smtpFailure(error);
     }

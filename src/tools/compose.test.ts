@@ -615,6 +615,25 @@ describe("reply and forward transport routing", () => {
     expectNoApple(d);
   });
 
+  it("refuses an HTML-only IMAP forward with a body over AppleScript", async () => {
+    const d = fixture();
+    d.imapSource.mockResolvedValue({
+      raw: raw.replace("text/plain", "text/html"),
+      subject: "Project update",
+      accountUser: cfg.user,
+    });
+    const result = await runForward(d, {
+      id,
+      to: ["colleague@example.com"],
+      body: "For review.",
+      send: true,
+      transport: "applescript",
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).toContain("plain-text");
+    expect(d.mail.forwardMessage).not.toHaveBeenCalled();
+  });
+
   it("refuses an HTML-only IMAP forward with a body when written to another own account", async () => {
     const d = fixture();
     d.mail.listAccountsChecked.mockReturnValue({
