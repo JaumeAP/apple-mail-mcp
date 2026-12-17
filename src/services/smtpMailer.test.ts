@@ -655,6 +655,9 @@ describe("Reply-To of the default account", () => {
       expect(own).toMatch(/^Reply-To: me@cinema\.test\r?$/m);
       const other = (await composeRawMime(opts, "me@other.test")).toString();
       expect(other).not.toMatch(/^Reply-To:/m);
+      vi.stubEnv("APPLE_MAIL_MCP_SMTP_ALLOWED_FROM", "x@other.test, alias@other.test");
+      const alias = (await composeRawMime(opts, "alias@other.test")).toString();
+      expect(alias).toMatch(/^Reply-To: alias@other\.test\r?$/m);
     } finally {
       vi.unstubAllEnvs();
     }

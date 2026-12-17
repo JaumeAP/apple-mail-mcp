@@ -573,14 +573,18 @@ function buildMailOptions(
     inReplyTo: opts.inReplyTo?.trim() || undefined,
     references: opts.references?.length ? opts.references : undefined,
     // Reply-To header (2.18.0, issue #220): nodemailer already supports this.
-    // Mail sent as the default account carries it as Reply-To too.
-    replyTo: opts.replyTo?.trim() || (isDefaultAccount(from) ? from : undefined),
+    // Mail sent as the default account or an allowed alias carries it as Reply-To too.
+    replyTo: opts.replyTo?.trim() || (repliesToItself(from) ? from : undefined),
   };
 }
 
-function isDefaultAccount(from: string): boolean {
-  const account = process.env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim().toLowerCase();
-  return !!account && extractAddress(from).toLowerCase() === account;
+function repliesToItself(from: string): boolean {
+  const own = [
+    process.env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT ?? "",
+    ...(process.env[SMTP_ENV.allowedFrom] ?? "").split(","),
+  ].map((address) => address.trim().toLowerCase());
+  const address = extractAddress(from).toLowerCase();
+  return !!address && own.includes(address);
 }
 
 /**
