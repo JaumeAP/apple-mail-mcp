@@ -4,7 +4,7 @@
 
 ### Changed
 
-- **The Sent lookup of an SMTP send asks Mail.app only to break a tie.** When exactly one of the account's own mailboxes is flagged `\Sent` by the server, the copy is filed there. Otherwise Mail is asked without blocking the server, capped at 2 s, without a retry; an answer is cached per address and host, no answer for a minute.
+- **The Sent lookup of an SMTP send no longer blocks the server.** Mail.app's configured Sent mailbox still decides where the copy is filed; Mail is asked asynchronously, capped at 2 s, without a retry; an answer is cached per address and host, no answer for a minute.
 
 ## [2.20.80-jap.4] - 2026-12-17 (JaumeAP fork)
 

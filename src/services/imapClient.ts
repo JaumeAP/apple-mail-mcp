@@ -2806,10 +2806,9 @@ export async function imapAppendSentCopy(
   try {
     return await withClient({ ...deps, account: deps.account ?? smtpUser }, async (client, cfg) => {
       const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
-      // One own mailbox the server flags \Sent decides. Otherwise (a server may
-      // hold both "Sent" and "Sent Messages") the account's own setting in Mail
-      // breaks the tie, and without an answer a flagged mailbox comes before any
-      // match by name, which may be a shared one.
+      // The account's own setting in Mail decides; a server may hold both
+      // "Sent" and "Sent Messages". Without an answer, the mailbox the server
+      // flags \Sent comes before any match by name, which may be a shared one.
       // A failed LIST throws: no copy is better than one filed on a guess, since
       // the copy carries the Bcc header.
       const boxes = (await client.list()).filter((b) => !b.flags?.has("\\Noselect"));
@@ -2825,12 +2824,9 @@ export async function imapAppendSentCopy(
         (b) => b.flags?.has("\\Sent") || (flagged.includes(b) && b.specialUseSource !== "name")
       );
       const foreign = advertised.length === 1 ? advertised[0].path : undefined;
-      const ownAdvertised = advertised.filter((b) => own.includes(b));
       const path =
-        (ownAdvertised.length === 1
-          ? ownAdvertised[0].path
-          : configuredSentPath(boxes, await accountSentMailbox(smtpUser, cfg.host))) ??
-        ownAdvertised[0]?.path ??
+        configuredSentPath(boxes, await accountSentMailbox(smtpUser, cfg.host)) ??
+        advertised.find((b) => own.includes(b))?.path ??
         // Gmail as the IMAP side only: a Gmail SMTP relay says nothing about these mailboxes.
         (isGmailHost(cfg.host) || /^\[(Gmail|Google Mail)\]\//.test(foreign ?? "")
           ? foreign
