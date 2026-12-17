@@ -2824,7 +2824,10 @@ export async function imapAppendSentCopy(
       const path =
         configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ??
         advertised.find((b) => own.includes(b))?.path ??
-        (gmail ? foreign : undefined) ??
+        // Gmail as the IMAP side only: a Gmail SMTP relay says nothing about these mailboxes.
+        (isGmailHost(cfg.host) || /^\[(Gmail|Google Mail)\]\//.test(foreign ?? "")
+          ? foreign
+          : undefined) ??
         configuredSentPath(own, "Sent") ??
         configuredSentPath(own, "Sent Items") ??
         configuredSentPath(own, "Sent Messages") ??

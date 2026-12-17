@@ -69870,7 +69870,8 @@ async function imapAppendSentCopy(smtpUser, raw, deps = {}, opts = {}) {
         (b) => b.flags?.has("\\Sent") || flagged.includes(b) && b.specialUseSource !== "name"
       );
       const foreign = advertised.length === 1 ? advertised[0].path : void 0;
-      const path3 = configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ?? advertised.find((b) => own2.includes(b))?.path ?? (gmail ? foreign : void 0) ?? configuredSentPath(own2, "Sent") ?? configuredSentPath(own2, "Sent Items") ?? configuredSentPath(own2, "Sent Messages") ?? foreign ?? own2.find((b) => flagged.includes(b))?.path;
+      const path3 = configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ?? advertised.find((b) => own2.includes(b))?.path ?? // Gmail as the IMAP side only: a Gmail SMTP relay says nothing about these mailboxes.
+      (isGmailHost(cfg.host) || /^\[(Gmail|Google Mail)\]\//.test(foreign ?? "") ? foreign : void 0) ?? configuredSentPath(own2, "Sent") ?? configuredSentPath(own2, "Sent Items") ?? configuredSentPath(own2, "Sent Messages") ?? foreign ?? own2.find((b) => flagged.includes(b))?.path;
       if (!path3) throw new Error("no Sent mailbox could be identified on the server");
       if (messageId) {
         const budget = gmail ? opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS : 0;

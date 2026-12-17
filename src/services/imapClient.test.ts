@@ -1183,10 +1183,13 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
       ],
       append: async (path: string) => ({ destination: path }),
     };
-    const r = await imapAppendSentCopy("rob@example.com", "raw", {
-      config: { ...cfg, host: "imap.example.com" },
-      connect: async () => client,
-    });
+    // A Gmail SMTP relay must not make a shared \Sent win.
+    const r = await imapAppendSentCopy(
+      "rob@example.com",
+      "raw",
+      { config: { ...cfg, host: "imap.example.com" }, connect: async () => client },
+      { smtpHost: "smtp.gmail.com" }
+    );
     expect(r.mailbox).toBe(mine);
   });
 
