@@ -1170,6 +1170,26 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     expect(appended).toBe(0);
   });
 
+  it.each<[string, string, string]>([
+    ["Sent", "Public/team/Sent", "/"],
+    ["Sent Items", "Other Users/bob/Sent", "/"],
+    ["INBOX.Sent", "shared.team.Sent", "."],
+  ])("files in the own %s when only %s advertises \\Sent", async (mine, shared, delimiter) => {
+    const client: ImapClientLike = {
+      ...makeClient([], {}),
+      list: async () => [
+        { path: mine, name: mine.replace("INBOX.", ""), delimiter },
+        { path: shared, name: "Sent", delimiter, specialUse: "\\Sent" },
+      ],
+      append: async (path: string) => ({ destination: path }),
+    };
+    const r = await imapAppendSentCopy("rob@example.com", "raw", {
+      config: { ...cfg, host: "imap.example.com" },
+      connect: async () => client,
+    });
+    expect(r.mailbox).toBe(mine);
+  });
+
   it("without an answer from Mail, files in the advertised \\Sent before a shared leaf named Sent", async () => {
     const client: ImapClientLike = {
       ...makeClient([], {}),

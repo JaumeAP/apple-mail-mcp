@@ -2814,18 +2814,21 @@ export async function imapAppendSentCopy(
         const parts = b.path.split(b.delimiter || "/");
         return parts.length === 1 || (parts.length === 2 && /^inbox$/i.test(parts[0]));
       });
-      // Several mailboxes may advertise \Sent (a colleague's too), and imapflow
-      // sets `specialUse` on only one of them: then only an own one will do.
-      const advertised = boxes.filter((b) => b.flags?.has("\\Sent"));
+      // Shared mailboxes may advertise \Sent too, and imapflow sets `specialUse`
+      // on only one of several: an own mailbox comes first, a foreign flag last,
+      // and not at all when there are several. Gmail's \Sent is never shared.
+      const advertised = boxes.filter(
+        (b) => b.flags?.has("\\Sent") || (flagged.includes(b) && b.specialUseSource !== "name")
+      );
+      const foreign = advertised.length === 1 ? advertised[0].path : undefined;
       const path =
         configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ??
-        (advertised.length > 1
-          ? advertised.find((b) => own.includes(b))
-          : flagged.find((b) => b.specialUseSource !== "name")
-        )?.path ??
-        configuredSentPath(boxes, "Sent") ??
-        configuredSentPath(boxes, "Sent Items") ??
-        configuredSentPath(boxes, "Sent Messages") ??
+        advertised.find((b) => own.includes(b))?.path ??
+        (gmail ? foreign : undefined) ??
+        configuredSentPath(own, "Sent") ??
+        configuredSentPath(own, "Sent Items") ??
+        configuredSentPath(own, "Sent Messages") ??
+        foreign ??
         own.find((b) => flagged.includes(b))?.path;
       if (!path) throw new Error("no Sent mailbox could be identified on the server");
       if (messageId) {
