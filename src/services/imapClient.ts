@@ -42,6 +42,8 @@ import { ImapFlow } from "imapflow";
 import addressparser from "nodemailer/lib/addressparser/index.js";
 import { readKeychainPassword } from "@/services/smtpMailer.js";
 import { SETUP_HINT } from "@/utils/docsUrls.js";
+import { executeAppleScript } from "@/utils/applescript.js";
+import { MAIL_RUNNING_GUARD } from "@/utils/mailRecovery.js";
 import { sameAttachmentName } from "@/utils/attachmentName.js";
 import { mailboxNameKey, nfc } from "@/utils/mailboxName.js";
 import { locationSuffix } from "@/utils/messageLocation.js";
@@ -2743,6 +2745,8 @@ export interface SentCopyOptions {
   gmailPollIntervalMs?: number;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  /** Name of the Sent mailbox configured for an address; default asks Mail.app. */
+  accountSentMailbox?: (address: string) => string | undefined;
 }
 
 /** Gmail's SMTP auto-files every submitted message into [Gmail]/Sent Mail. */
@@ -2789,12 +2793,16 @@ export async function imapAppendSentCopy(
   const messageId = extractRawMessageId(raw);
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = opts.now ?? Date.now;
+  // An injected connection (tests) never asks the real Mail.app.
+  const accountSentMailbox =
+    opts.accountSentMailbox ?? (deps.connect ? () => undefined : mailAccountSentMailbox);
   try {
     return await withClient({ ...deps, account: deps.account ?? smtpUser }, async (client, cfg) => {
       const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
-      // Not on Gmail, which files its own copy in \Sent.
+      // The account's own setting in Mail decides; a server may hold both
+      // "Sent" and "Sent Messages". Without an answer, resolve as before.
       const path =
-        (gmail ? undefined : await mostUsedSentMailbox(client)) ??
+        (await configuredSentPath(client, accountSentMailbox(smtpUser))) ??
         (await resolveMailboxPath(client, "sent", "list"));
       if (messageId) {
         const budget = gmail ? (opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS) : 0;
@@ -2817,46 +2825,38 @@ export async function imapAppendSentCopy(
   }
 }
 
-const SENT_MAILBOX_NAMES = new Set([
-  "sent",
-  "sent messages",
-  "sent items",
-  "sent mail",
-  "enviados",
-  "elementos enviados",
-  "enviats",
-  "elements enviats",
-]);
-
 /**
- * When the account has several Sent-like mailboxes (`Sent` beside Apple Mail's
- * `Sent Messages`), neither the literal name nor the \Sent flag says which one
- * the user reads: the one already holding the most messages does. Undefined
- * with fewer than two candidates, or when LIST or STATUS fails, so the caller
- * keeps the ordinary resolution. A tie goes to the \Sent mailbox.
+ * Name of the mailbox Mail.app has configured as Sent for the account that owns
+ * `address`. Undefined when Mail is not running, has no such account or cannot
+ * be asked.
  */
-async function mostUsedSentMailbox(client: ImapClientLike): Promise<string | undefined> {
-  try {
-    const candidates = (await client.list()).filter(
-      (b) =>
-        b.specialUse?.toLowerCase() === "\\sent" ||
-        // By name only at the top level or directly under INBOX, so Trash/Sent
-        // or a colleague's Shared/…/Sent Items never competes.
-        (SENT_MAILBOX_NAMES.has(nfc(b.name).toLowerCase()) &&
-          (b.path === b.name ||
-            (/^inbox.$/i.test(b.path.slice(0, -b.name.length)) && b.path.endsWith(b.name))))
-    );
-    if (candidates.length < 2) return undefined;
-    candidates.sort((a, b) => Number(Boolean(b.specialUse)) - Number(Boolean(a.specialUse)));
-    let best = { path: "", messages: -1 };
-    for (const { path } of candidates) {
-      const messages = (await client.status(path, { messages: true })).messages ?? 0;
-      if (messages > best.messages) best = { path, messages };
-    }
-    return best.path;
-  } catch {
-    return undefined;
-  }
+function mailAccountSentMailbox(address: string): string | undefined {
+  if (/["\\\r\n]/.test(address)) return undefined;
+  const res = executeAppleScript(
+    `${MAIL_RUNNING_GUARD}
+  tell application "Mail"
+    repeat with _mb in mailboxes of sent mailbox
+      try
+        set _acct to account of _mb
+        if (user name of _acct is "${address}") or (email addresses of _acct contains "${address}") then return name of _mb
+      end try
+    end repeat
+  end tell
+end if
+return ""`,
+    { timeoutMs: 8000, maxRetries: 1 }
+  );
+  return (res.success && res.output.trim()) || undefined;
+}
+
+/** The server path of the mailbox `name`, when exactly one matches. */
+async function configuredSentPath(
+  client: ImapClientLike,
+  name: string | undefined
+): Promise<string | undefined> {
+  if (!name) return undefined;
+  const found = matchMailbox(await client.list().catch(() => []), name);
+  return found.kind === "found" ? found.path : undefined;
 }
 
 /** Search `path` for `messageId`, re-checking every `interval` ms until

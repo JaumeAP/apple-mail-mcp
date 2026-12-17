@@ -1094,34 +1094,37 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     });
   });
 
-  it.each<[string, Record<string, number>, string]>([
-    ["imap.mail.me.com", { Sent: 53, "Sent Messages": 1664, Archive: 9999 }, "Sent Messages"],
-    ["imap.mail.me.com", { Sent: 900, "Sent Messages": 3 }, "Sent"],
-    ["imap.mail.me.com", { Sent: 2, Enviats: 800 }, "Enviats"],
-    ["imap.mail.me.com", { Sent: 5, "Sent Messages": 5 }, "Sent"],
-    // A same-named folder under Trash, Junk or someone else's namespace never competes.
-    ["imap.mail.me.com", { Sent: 40, "Trash/Sent": 900, "Junk/Sent": 41 }, "Sent"],
-    ["imap.mail.me.com", { Sent: 40, "Shared/colleague/Sent Items": 12000 }, "Sent"],
-    ["imap.mail.me.com", { Sent: 40, "INBOX.Sent Messages": 900 }, "INBOX.Sent Messages"],
-    // Gmail files its own copy in the \Sent mailbox, so a stray label must not win.
-    ["imap.gmail.com", { Sent: 53, "Sent Messages": 1664 }, "Sent"],
-  ])("on %s with mailboxes %j, files in %s", async (host, counts, expected) => {
+  it.each<[string | undefined, string]>([
+    ["Sent Messages", "Sent Messages"],
+    ["Sent", "Sent"],
+    ["Elements enviats", "INBOX/Elements enviats"],
+    // Mail cannot be asked, or names a mailbox the server does not list.
+    [undefined, "Sent"],
+    ["Gone", "Sent"],
+  ])("with %s configured as the account's Sent in Mail, files in %s", async (name, expected) => {
+    const asked: string[] = [];
     const client: ImapClientLike = {
       ...makeClient([], {}),
-      list: async () =>
-        Object.keys(counts).map((path) => ({
-          path,
-          name: path.split(/[/.]/).at(-1) ?? path,
-          ...(path === "Sent" && { specialUse: "\\Sent" }),
-        })),
-      status: async (path: string) => ({ path, messages: counts[path] }),
+      list: async () => [
+        { path: "Sent", name: "Sent", specialUse: "\\Sent" },
+        { path: "Sent Messages", name: "Sent Messages" },
+        { path: "INBOX/Elements enviats", name: "Elements enviats" },
+      ],
       append: async (path: string) => ({ destination: path }),
     };
-    const r = await imapAppendSentCopy("rob@example.com", "raw", {
-      config: { ...cfg, host },
-      connect: async () => client,
-    });
+    const r = await imapAppendSentCopy(
+      "rob@example.com",
+      "raw",
+      { config: cfg, connect: async () => client },
+      {
+        accountSentMailbox: (address) => {
+          asked.push(address);
+          return name;
+        },
+      }
+    );
     expect(r).toEqual({ attempted: true, success: true, mailbox: expected });
+    expect(asked).toEqual(["rob@example.com"]);
   });
 
   it("does not append when the server already filed its copy in the \\Sent mailbox", async () => {
@@ -1133,7 +1136,6 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
         { path: "Sent Items", name: "Sent Items", specialUse: "\\Sent" },
         { path: "Sent", name: "Sent" },
       ],
-      status: async (path: string) => ({ path, messages: path === "Sent" ? 900 : 40 }),
       getMailboxLock: async (path: string) => {
         selected = path;
         return { release: () => undefined };
@@ -1144,10 +1146,12 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
         return { destination: path };
       },
     };
-    const r = await imapAppendSentCopy("rob@example.com", "Message-ID: <a@b>\r\n\r\nx", {
-      config: { ...cfg, host: "outlook.office365.com" },
-      connect: async () => client,
-    });
+    const r = await imapAppendSentCopy(
+      "rob@example.com",
+      "Message-ID: <a@b>\r\n\r\nx",
+      { config: { ...cfg, host: "outlook.office365.com" }, connect: async () => client },
+      { accountSentMailbox: () => "Sent" }
+    );
     expect(r).toEqual({
       attempted: true,
       success: true,

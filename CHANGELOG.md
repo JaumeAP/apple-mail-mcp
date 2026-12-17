@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.20.80-jap.2] - 2026-12-17 (JaumeAP fork)
+
+The Sent copy of an SMTP send is filed in the mailbox that Mail.app has configured as Sent for the account. This replaces the choice by message count of `2.20.77-jap.2` and `-jap.3`. When Mail is not running or names no mailbox the server lists, the previous resolution applies. No mailbox is created.
+
 ## [2.20.80-jap.1] - 2026-12-17 (JaumeAP fork)
 
 Merges upstream 2.20.78 to 2.20.80: a rejected TLS certificate is a known unsent failure (2.20.78), dependency bumps (2.20.79) and the `semver` override floor (2.20.80). `build/` is regenerated.

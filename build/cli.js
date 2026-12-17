@@ -15073,7 +15073,7 @@ var require_atomic_sleep = __commonJS({
   "node_modules/.pnpm/atomic-sleep@1.0.0/node_modules/atomic-sleep/index.js"(exports, module) {
     "use strict";
     if (typeof SharedArrayBuffer !== "undefined" && typeof Atomics !== "undefined") {
-      let sleep = function(ms) {
+      let sleep2 = function(ms) {
         const valid = ms > 0 && ms < Infinity;
         if (valid === false) {
           if (typeof ms !== "number" && typeof ms !== "bigint") {
@@ -15084,9 +15084,9 @@ var require_atomic_sleep = __commonJS({
         Atomics.wait(nil, 0, 0, Number(ms));
       };
       const nil = new Int32Array(new SharedArrayBuffer(4));
-      module.exports = sleep;
+      module.exports = sleep2;
     } else {
-      let sleep = function(ms) {
+      let sleep2 = function(ms) {
         const valid = ms > 0 && ms < Infinity;
         if (valid === false) {
           if (typeof ms !== "number" && typeof ms !== "bigint") {
@@ -15098,7 +15098,7 @@ var require_atomic_sleep = __commonJS({
         while (target > Date.now()) {
         }
       };
-      module.exports = sleep;
+      module.exports = sleep2;
     }
   }
 });
@@ -15111,7 +15111,7 @@ var require_sonic_boom = __commonJS({
     var EventEmitter7 = __require("events");
     var inherits = __require("util").inherits;
     var path3 = __require("path");
-    var sleep = require_atomic_sleep();
+    var sleep2 = require_atomic_sleep();
     var assert = __require("assert");
     var BUSY_WRITE_TIMEOUT = 100;
     var kEmptyBuffer = Buffer.allocUnsafe(0);
@@ -15257,7 +15257,7 @@ var require_sonic_boom = __commonJS({
           if ((err.code === "EAGAIN" || err.code === "EBUSY") && this.retryEAGAIN(err, this._writingBuf.length, this._len - this._writingBuf.length)) {
             if (this.sync) {
               try {
-                sleep(BUSY_WRITE_TIMEOUT);
+                sleep2(BUSY_WRITE_TIMEOUT);
                 this.release(void 0, 0);
               } catch (err2) {
                 this.release(err2);
@@ -15570,7 +15570,7 @@ var require_sonic_boom = __commonJS({
           if (shouldRetry && !this.retryEAGAIN(err, buf.length, this._len - buf.length)) {
             throw err;
           }
-          sleep(BUSY_WRITE_TIMEOUT);
+          sleep2(BUSY_WRITE_TIMEOUT);
         }
       }
       try {
@@ -15607,7 +15607,7 @@ var require_sonic_boom = __commonJS({
           if (shouldRetry && !this.retryEAGAIN(err, buf.length, this._len - buf.length)) {
             throw err;
           }
-          sleep(BUSY_WRITE_TIMEOUT);
+          sleep2(BUSY_WRITE_TIMEOUT);
         }
       }
     }
@@ -16442,7 +16442,7 @@ var require_transport = __commonJS({
     var getCallers = require_caller();
     var { join: join2, isAbsolute: isAbsolute2, sep: sep2 } = __require("node:path");
     var { fileURLToPath: fileURLToPath2 } = __require("node:url");
-    var sleep = require_atomic_sleep();
+    var sleep2 = require_atomic_sleep();
     var onExit = require_on_exit_leak_free();
     var ThreadStream = require_thread_stream();
     function setupOnExit(stream) {
@@ -16565,7 +16565,7 @@ var require_transport = __commonJS({
           return;
         }
         stream.flushSync();
-        sleep(100);
+        sleep2(100);
         stream.end();
       }
       return stream;
@@ -59257,6 +59257,432 @@ var require_imap_flow = __commonJS({
   }
 });
 
+// src/utils/mailRecovery.ts
+import { spawnSync } from "child_process";
+function autoRecoverEnabled() {
+  const flag = (process.env[AUTO_RECOVER_ENV] ?? "").trim().toLowerCase();
+  if (["0", "false", "off", "no"].includes(flag)) return false;
+  if (["1", "true", "on", "yes"].includes(flag)) return true;
+  return !process.env.VITEST;
+}
+function markMailUnhealthy() {
+  healthyUntil = 0;
+}
+function sleepMs(ms) {
+  spawnSync("sleep", [String(ms / 1e3)], { stdio: "ignore" });
+}
+function mailPids() {
+  const uid = process.getuid?.();
+  if (uid === void 0) return [];
+  const result = spawnSync("pgrep", ["-u", String(uid), "-x", "Mail"], { encoding: "utf8" });
+  if (result.status !== 0 || !result.stdout) return [];
+  return result.stdout.split("\n").map((line) => Number(line.trim())).filter((pid) => Number.isInteger(pid) && pid > 0);
+}
+function probe() {
+  const result = spawnSync(
+    "osascript",
+    ["-e", 'with timeout of 8 seconds\ntell application "Mail" to count of accounts\nend timeout'],
+    { encoding: "utf8", timeout: PROBE_TIMEOUT_MS, killSignal: "SIGKILL" }
+  );
+  if (result.status === 0) return "ok";
+  const text = result.stderr ?? "";
+  if (PERMISSION_DENIED.test(text)) return "denied";
+  const timedOut = result.error?.code === "ETIMEDOUT";
+  if (timedOut || result.signal || /\(-1712\)/.test(text)) return "wedged";
+  return "other";
+}
+function waitUntilGone(ms) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (mailPids().length === 0) return true;
+    sleepMs(500);
+  }
+  return mailPids().length === 0;
+}
+function waitUntilAnswering(ms) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (mailPids().length > 0 && probe() === "ok") return true;
+    sleepMs(POLL_MS);
+  }
+  return false;
+}
+function openMail() {
+  const open = () => spawnSync("open", ["-g", "-a", "Mail"], { stdio: "ignore" }).status === 0;
+  return open() || (sleepMs(OPEN_RETRY_MS), open());
+}
+function restartMail() {
+  const steps = [];
+  lastRestartAt = Date.now();
+  healthyUntil = 0;
+  skipUntil = 0;
+  const running = mailPids();
+  if (running.length === 0) {
+    steps.push("Mail was not running");
+  } else {
+    spawnSync(
+      "osascript",
+      ["-e", 'with timeout of 5 seconds\ntell application "Mail" to quit\nend timeout'],
+      { timeout: 8e3, killSignal: "SIGKILL", stdio: "ignore" }
+    );
+    if (waitUntilGone(STOP_WAIT_MS)) {
+      steps.push("Mail quit normally");
+    } else {
+      const stuck = mailPids();
+      for (const pid of stuck) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+        }
+      }
+      steps.push(`Mail did not quit; force-killed pid ${stuck.join(", ")}`);
+      if (!waitUntilGone(STOP_WAIT_MS)) {
+        steps.push("Mail is still running after SIGKILL");
+        return { ok: false, steps };
+      }
+    }
+  }
+  if (!openMail()) {
+    steps.push("`open -g -a Mail` failed");
+    return { ok: false, steps };
+  }
+  const ready = waitUntilAnswering(READY_WAIT_MS);
+  steps.push(
+    ready ? "Mail opened again and is answering Apple Events" : `Mail opened again but did not answer within ${READY_WAIT_MS / 1e3}s`
+  );
+  if (ready) healthyUntil = Date.now() + HEALTHY_TTL_MS;
+  return { ok: ready, steps };
+}
+function ensureMailReady(options = {}) {
+  if (busy || !autoRecoverEnabled() || Date.now() < Math.max(healthyUntil, skipUntil)) return;
+  const deadline = options.budgetMs === void 0 ? Infinity : Date.now() + options.budgetMs;
+  const left = () => deadline - Date.now();
+  busy = true;
+  try {
+    if (mailPids().length === 0) {
+      if (options.launch === false) return;
+      if (Date.now() - lastRestartAt < RESTART_COOLDOWN_MS) {
+        console.error(
+          "mail-recovery: Mail.app is not running; last open failed under 10 minutes ago, not retrying"
+        );
+        skipUntil = Date.now() + HEALTHY_TTL_MS;
+        return;
+      }
+      console.error("mail-recovery: Mail.app is not running; opening it");
+      const cut = left() < READY_WAIT_MS;
+      const ready = openMail() && waitUntilAnswering(Math.min(READY_WAIT_MS, left()));
+      console.error(
+        `mail-recovery: ${ready ? "Mail is answering" : cut ? "Mail is still starting; the call's timeout ended the wait" : "Mail did not answer in time"}`
+      );
+      if (ready) healthyUntil = Date.now() + HEALTHY_TTL_MS;
+      else if (!cut) lastRestartAt = Date.now();
+      return;
+    }
+    if (left() < PROBE_TIMEOUT_MS) return;
+    let state = probe();
+    if (state === "wedged") {
+      if (left() < CONFIRM_WAIT_MS + PROBE_TIMEOUT_MS) return;
+      sleepMs(CONFIRM_WAIT_MS);
+      state = probe();
+    }
+    if (state === "ok") {
+      healthyUntil = Date.now() + HEALTHY_TTL_MS;
+      return;
+    }
+    if (state !== "wedged") return;
+    if (Date.now() - lastRestartAt < RESTART_COOLDOWN_MS) {
+      console.error(
+        "mail-recovery: Mail.app is not answering; last restart was under 10 minutes ago, not restarting"
+      );
+      skipUntil = Date.now() + HEALTHY_TTL_MS;
+      return;
+    }
+    console.error("mail-recovery: Mail.app is not answering; restarting it");
+    const report = restartMail();
+    console.error(`mail-recovery: ${report.steps.join("; ")}`);
+    if (!report.ok) skipUntil = Date.now() + HEALTHY_TTL_MS;
+  } finally {
+    busy = false;
+  }
+}
+var AUTO_RECOVER_ENV, MAIL_RUNNING_GUARD, PROBE_TIMEOUT_MS, HEALTHY_TTL_MS, RESTART_COOLDOWN_MS, READY_WAIT_MS, STOP_WAIT_MS, POLL_MS, OPEN_RETRY_MS, CONFIRM_WAIT_MS, PERMISSION_DENIED, healthyUntil, skipUntil, lastRestartAt, busy;
+var init_mailRecovery = __esm({
+  "src/utils/mailRecovery.ts"() {
+    "use strict";
+    AUTO_RECOVER_ENV = "APPLE_MAIL_MCP_AUTO_RECOVER";
+    MAIL_RUNNING_GUARD = 'if application "Mail" is running then';
+    PROBE_TIMEOUT_MS = 12e3;
+    HEALTHY_TTL_MS = 3e4;
+    RESTART_COOLDOWN_MS = 10 * 6e4;
+    READY_WAIT_MS = 45e3;
+    STOP_WAIT_MS = 6e3;
+    POLL_MS = 1500;
+    OPEN_RETRY_MS = 2e3;
+    CONFIRM_WAIT_MS = 5e3;
+    PERMISSION_DENIED = /\(-1743\)|not author(?:i[sz])ed|not permitted/i;
+    healthyUntil = 0;
+    skipUntil = 0;
+    lastRestartAt = 0;
+    busy = false;
+  }
+});
+
+// src/utils/applescript.ts
+import { execFileSync, spawnSync as spawnSync2 } from "child_process";
+function getMaxBuffer() {
+  const raw = process.env.APPLE_MAIL_MCP_MAX_BUFFER;
+  if (raw !== void 0) {
+    const n = Number(raw);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return DEFAULT_MAX_BUFFER_BYTES;
+}
+function debugLog(message, data) {
+  if (!isDebugEnabled()) return;
+  const timestamp = (/* @__PURE__ */ new Date()).toISOString();
+  if (data !== void 0) {
+    console.error(`[DEBUG ${timestamp}] ${message}`, data);
+  } else {
+    console.error(`[DEBUG ${timestamp}] ${message}`);
+  }
+}
+function wrapWithTimeout(script, processTimeoutMs) {
+  const seconds = Math.max(1, Math.ceil((processTimeoutMs - SCRIPT_TIMEOUT_HEADROOM_MS) / 1e3));
+  return `with timeout of ${seconds} seconds
+${script}
+end timeout`;
+}
+function isTimeoutError(error2) {
+  if (error2 instanceof Error) {
+    const execError = error2;
+    return execError.killed === true || execError.signal === "SIGTERM" || execError.signal === "SIGKILL";
+  }
+  return false;
+}
+function isRetryableError(errorMessage) {
+  return RETRYABLE_ERROR_PATTERNS.some((pattern) => pattern.test(errorMessage));
+}
+function sleep(ms) {
+  const seconds = ms / 1e3;
+  const result = spawnSync2("sleep", [seconds.toString()], { stdio: "ignore" });
+  if (result.error) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+    }
+  }
+}
+function parseErrorMessage(errorOutput) {
+  let coreError = errorOutput;
+  const executionError = errorOutput.match(/execution error: (.+?)(?:\s*\(-?\d+\))?$/m);
+  if (executionError) {
+    coreError = executionError[1].trim();
+  }
+  if (PERMISSION_DENIED_PATTERN.test(errorOutput)) {
+    return PERMISSION_DENIED_MESSAGE;
+  }
+  if (/\(-2741\)/.test(errorOutput)) {
+    return "Mail.app is not responding. Try opening Mail.app manually.";
+  }
+  for (const { pattern, message } of ERROR_MAPPINGS) {
+    const match = coreError.match(pattern);
+    if (match) {
+      let result = message;
+      for (let i = 1; i < match.length; i++) {
+        result = result.replace(`$${i}`, match[i] || "");
+      }
+      return result;
+    }
+  }
+  const notFoundError = coreError.match(/Can't get (.+?)\./);
+  if (notFoundError) {
+    return `Not found: ${notFoundError[1]}`;
+  }
+  if (/^Command failed:\s*osascript/.test(coreError.trim())) {
+    return "Mail.app scripting failed (osascript exited abnormally). Mail may be unresponsive or relaunching, or Automation permission was denied \u2014 check System Settings > Privacy & Security > Automation, and try again.";
+  }
+  return coreError.trim() || "Unknown AppleScript error";
+}
+function executeAppleScript(script, options = {}) {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
+  const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+  if (!script || !script.trim()) {
+    return {
+      success: false,
+      output: "",
+      error: "Cannot execute empty AppleScript"
+    };
+  }
+  const preparedScript = wrapWithTimeout(script.trim(), timeoutMs);
+  debugLog("Executing AppleScript", {
+    scriptPreview: script.trim().substring(0, 200) + (script.length > 200 ? "..." : ""),
+    timeout: timeoutMs,
+    maxRetries
+  });
+  ensureMailReady({ launch: !script.includes(MAIL_RUNNING_GUARD), budgetMs: timeoutMs });
+  let lastError = null;
+  const startTime = Date.now();
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const attemptStart = Date.now();
+    try {
+      const output = execFileSync("osascript", ["-e", preparedScript], {
+        encoding: "utf8",
+        timeout: timeoutMs,
+        // SIGKILL (not the default SIGTERM): a wedged osascript blocked on an
+        // unresponsive Mail.app can ignore SIGTERM, leaking processes that pile
+        // up and worsen the contention. SIGKILL guarantees the process is reaped
+        // when the timeout fires. (#11)
+        killSignal: "SIGKILL",
+        // Raise the output cap well above Node's 1 MB default so large message
+        // sources / attachment payloads aren't truncated into an ENOBUFS
+        // failure. (#27)
+        maxBuffer: getMaxBuffer(),
+        // Capture stderr separately to get error details
+        stdio: ["pipe", "pipe", "pipe"]
+      });
+      const duration = Date.now() - attemptStart;
+      debugLog("AppleScript succeeded", {
+        attempt,
+        duration: `${duration}ms`,
+        outputLength: output.length,
+        outputPreview: output.substring(0, 100) + (output.length > 100 ? "..." : "")
+      });
+      return {
+        success: true,
+        output: output.trim()
+      };
+    } catch (error2) {
+      const attemptDuration = Date.now() - attemptStart;
+      let errorMessage;
+      let isTimeout = false;
+      let rawError;
+      if (isTimeoutError(error2)) {
+        isTimeout = true;
+        markMailUnhealthy();
+        const timeoutSecs = Math.round(timeoutMs / 1e3);
+        errorMessage = `Operation timed out after ${timeoutSecs} seconds. Mail.app may be unresponsive or the operation involves too many messages.`;
+      } else if (error2 instanceof Error) {
+        rawError = error2.message;
+        errorMessage = parseErrorMessage(error2.message);
+      } else if (typeof error2 === "string") {
+        rawError = error2;
+        errorMessage = parseErrorMessage(error2);
+      } else {
+        errorMessage = "AppleScript execution failed with unknown error";
+      }
+      debugLog("AppleScript failed", {
+        attempt,
+        duration: `${attemptDuration}ms`,
+        totalElapsed: `${Date.now() - startTime}ms`,
+        isTimeout,
+        errorMessage,
+        rawError: rawError?.substring(0, 500)
+      });
+      lastError = {
+        success: false,
+        output: "",
+        error: errorMessage,
+        ...isTimeout ? { timedOut: true } : {}
+      };
+      const canRetry = isTimeout || isRetryableError(errorMessage);
+      const hasAttemptsLeft = attempt < maxRetries;
+      if (canRetry && hasAttemptsLeft) {
+        const delayMs = retryDelayMs * Math.pow(2, attempt - 1);
+        console.error(
+          `AppleScript retry: Attempt ${attempt}/${maxRetries} failed with "${errorMessage}". Retrying in ${delayMs}ms...`
+        );
+        sleep(delayMs);
+      } else {
+        if (isTimeout) {
+          console.error(`AppleScript timeout: ${errorMessage}`);
+        } else {
+          console.error(`AppleScript error: ${errorMessage}`);
+        }
+        return lastError;
+      }
+    }
+  }
+  return lastError;
+}
+var DEFAULT_TIMEOUT_MS, DEFAULT_MAX_BUFFER_BYTES, DEFAULT_MAX_RETRIES, DEFAULT_RETRY_DELAY_MS, isDebugEnabled, SCRIPT_TIMEOUT_HEADROOM_MS, RETRYABLE_ERROR_PATTERNS, PERMISSION_DENIED_PATTERN, PERMISSION_DENIED_MESSAGE, ERROR_MAPPINGS;
+var init_applescript = __esm({
+  "src/utils/applescript.ts"() {
+    "use strict";
+    init_mailRecovery();
+    DEFAULT_TIMEOUT_MS = 3e4;
+    DEFAULT_MAX_BUFFER_BYTES = 64 * 1024 * 1024;
+    DEFAULT_MAX_RETRIES = 1;
+    DEFAULT_RETRY_DELAY_MS = 1e3;
+    isDebugEnabled = () => {
+      const debug = process.env.DEBUG;
+      const verbose = process.env.VERBOSE;
+      return debug === "1" || debug === "true" || verbose === "1" || verbose === "true";
+    };
+    SCRIPT_TIMEOUT_HEADROOM_MS = 5e3;
+    RETRYABLE_ERROR_PATTERNS = [
+      /timed? out/i,
+      /not responding/i,
+      /connection.*invalid/i,
+      /lost connection/i,
+      /busy/i
+    ];
+    PERMISSION_DENIED_PATTERN = /not author(?:i[sz])ed|not permitted|access.*denied|\(-1743\)/i;
+    PERMISSION_DENIED_MESSAGE = "Permission denied. Grant automation access in System Settings > Privacy & Security > Automation.";
+    ERROR_MAPPINGS = [
+      // Permission errors
+      {
+        pattern: PERMISSION_DENIED_PATTERN,
+        message: PERMISSION_DENIED_MESSAGE
+      },
+      // Application not running
+      {
+        pattern: /application isn't running|not running/i,
+        message: "Mail.app is not responding. Try opening Mail.app manually."
+      },
+      // Connection errors
+      {
+        pattern: /connection is invalid|lost connection/i,
+        message: "Lost connection to Mail.app. The app may have crashed or been restarted."
+      },
+      // Message not found
+      {
+        pattern: /can't get message/i,
+        message: "Message not found. The message may have been deleted or moved."
+      },
+      // Mailbox not found
+      {
+        pattern: /can't get mailbox "([^"]+)"/i,
+        message: 'Mailbox "$1" not found. Use list-mailboxes to see available mailboxes.'
+      },
+      // Account not found
+      {
+        pattern: /can't get account "([^"]+)"/i,
+        message: 'Account "$1" not found. Use list-accounts to see available accounts.'
+      },
+      // Send failed
+      {
+        pattern: /couldn't send|send failed|cannot send/i,
+        message: "Failed to send email. Check your network connection and Mail.app settings."
+      },
+      // Offline
+      {
+        pattern: /offline|no connection/i,
+        message: "Mail.app is offline. Check your network connection."
+      },
+      // Cannot delete (various reasons)
+      {
+        pattern: /can't delete|cannot delete/i,
+        message: "Cannot delete. The message may be locked or in use."
+      },
+      // Syntax/script errors (usually programming bugs)
+      {
+        pattern: /syntax error|expected/i,
+        message: "Internal error. Please report this issue."
+      }
+    ];
+  }
+});
+
 // src/utils/attachmentName.ts
 function sameAttachmentName(stored, requested) {
   if (stored == null || requested == null) return false;
@@ -61558,19 +61984,20 @@ function extractRawMessageId(raw) {
 async function imapAppendSentCopy(smtpUser, raw, deps = {}, opts = {}) {
   if (!deps.config && !isImapAccount(smtpUser)) return { attempted: false };
   const messageId = extractRawMessageId(raw);
-  const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const sleep2 = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const now = opts.now ?? Date.now;
+  const accountSentMailbox = opts.accountSentMailbox ?? (deps.connect ? () => void 0 : mailAccountSentMailbox);
   try {
     return await withClient({ ...deps, account: deps.account ?? smtpUser }, async (client, cfg) => {
       const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
-      const path3 = (gmail ? void 0 : await mostUsedSentMailbox(client)) ?? await resolveMailboxPath(client, "sent", "list");
+      const path3 = await configuredSentPath(client, accountSentMailbox(smtpUser)) ?? await resolveMailboxPath(client, "sent", "list");
       if (messageId) {
         const budget = gmail ? opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS : 0;
         const interval = Math.max(1, opts.gmailPollIntervalMs ?? SENT_COPY_GMAIL_POLL_INTERVAL_MS);
         const boxes = gmail ? [] : await client.list().catch(() => []);
         const special = boxes.find((b) => b.specialUse?.toLowerCase() === "\\sent")?.path;
         for (const box of /* @__PURE__ */ new Set([path3, special ?? path3])) {
-          if (await sentCopyPresent(client, box, messageId, budget, interval, sleep, now)) {
+          if (await sentCopyPresent(client, box, messageId, budget, interval, sleep2, now)) {
             return { attempted: true, success: true, mailbox: box, alreadyFiled: true };
           }
         }
@@ -61583,26 +62010,30 @@ async function imapAppendSentCopy(smtpUser, raw, deps = {}, opts = {}) {
     return { attempted: true, success: false, error: errText(e) };
   }
 }
-async function mostUsedSentMailbox(client) {
-  try {
-    const candidates = (await client.list()).filter(
-      (b) => b.specialUse?.toLowerCase() === "\\sent" || // By name only at the top level or directly under INBOX, so Trash/Sent
-      // or a colleague's Shared/…/Sent Items never competes.
-      SENT_MAILBOX_NAMES.has(nfc(b.name).toLowerCase()) && (b.path === b.name || /^inbox.$/i.test(b.path.slice(0, -b.name.length)) && b.path.endsWith(b.name))
-    );
-    if (candidates.length < 2) return void 0;
-    candidates.sort((a, b) => Number(Boolean(b.specialUse)) - Number(Boolean(a.specialUse)));
-    let best = { path: "", messages: -1 };
-    for (const { path: path3 } of candidates) {
-      const messages = (await client.status(path3, { messages: true })).messages ?? 0;
-      if (messages > best.messages) best = { path: path3, messages };
-    }
-    return best.path;
-  } catch {
-    return void 0;
-  }
+function mailAccountSentMailbox(address) {
+  if (/["\\\r\n]/.test(address)) return void 0;
+  const res = executeAppleScript(
+    `${MAIL_RUNNING_GUARD}
+  tell application "Mail"
+    repeat with _mb in mailboxes of sent mailbox
+      try
+        set _acct to account of _mb
+        if (user name of _acct is "${address}") or (email addresses of _acct contains "${address}") then return name of _mb
+      end try
+    end repeat
+  end tell
+end if
+return ""`,
+    { timeoutMs: 8e3, maxRetries: 1 }
+  );
+  return res.success && res.output.trim() || void 0;
 }
-async function sentCopyPresent(client, path3, messageId, budget, interval, sleep, now) {
+async function configuredSentPath(client, name2) {
+  if (!name2) return void 0;
+  const found = matchMailbox(await client.list().catch(() => []), name2);
+  return found.kind === "found" ? found.path : void 0;
+}
+async function sentCopyPresent(client, path3, messageId, budget, interval, sleep2, now) {
   const deadline = now() + budget;
   for (; ; ) {
     try {
@@ -61621,7 +62052,7 @@ async function sentCopyPresent(client, path3, messageId, budget, interval, sleep
     }
     const left = deadline - now();
     if (left <= 0) return false;
-    await sleep(Math.min(interval, left));
+    await sleep2(Math.min(interval, left));
   }
 }
 function resolveDraftImapAccount(account, smtpUser, env = process.env) {
@@ -62595,12 +63026,12 @@ async function imapFetchAttachment(id, attachmentName, deps = {}, mode = "save")
         }
         const probePart = match.part === "1" && !msg.bodyStructure.childNodes ? "text" : match.part;
         const probeStart = Math.max(0, encoded - 1);
-        const probe = await client.fetchOne(
+        const probe2 = await client.fetchOne(
           String(ref.uid),
           { bodyParts: [{ key: probePart, start: probeStart, maxLength: encoded > 0 ? 2 : 1 }] },
           { uid: true }
         );
-        const tail = probe && probe.bodyParts?.get(probePart.toLowerCase());
+        const tail = probe2 && probe2.bodyParts?.get(probePart.toLowerCase());
         if (!tail || tail.length !== (encoded > 0 ? 1 : 0)) {
           return {
             success: false,
@@ -62802,7 +63233,7 @@ async function imapThread(id, deps = {}, limit = 50) {
     true
   );
 }
-var import_imapflow, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, SENT_MAILBOX_NAMES, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, MAX_HTML_SCAN_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
+var import_imapflow, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, MAX_HTML_SCAN_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
 var init_imapClient = __esm({
   "src/services/imapClient.ts"() {
     "use strict";
@@ -62811,6 +63242,8 @@ var init_imapClient = __esm({
     init_addressparser();
     init_smtpMailer();
     init_docsUrls();
+    init_applescript();
+    init_mailRecovery();
     init_attachmentName();
     init_mailboxName();
     init_messageLocation();
@@ -62921,16 +63354,6 @@ var init_imapClient = __esm({
     SENT_COPY_GMAIL_POLL_MS = 3e3;
     SENT_COPY_GMAIL_POLL_INTERVAL_MS = 500;
     GMAIL_HOST = /(^|\.)(gmail|googlemail)\.com$/i;
-    SENT_MAILBOX_NAMES = /* @__PURE__ */ new Set([
-      "sent",
-      "sent messages",
-      "sent items",
-      "sent mail",
-      "enviados",
-      "elementos enviados",
-      "enviats",
-      "elements enviats"
-    ]);
     MAX_COMPOSE_SOURCE_BYTES = 25 * 1024 * 1024;
     MAX_RFC822_INLINE_BYTES = 6 * 1024 * 1024;
     MAX_RFC822_FILE_BYTES = MAX_COMPOSE_SOURCE_BYTES;
@@ -62998,7 +63421,7 @@ var init_imapClient = __esm({
 });
 
 // src/services/smtpMailer.ts
-import { execFileSync } from "child_process";
+import { execFileSync as execFileSync2 } from "child_process";
 function smtpDeliveryNotice(result) {
   if (result.deliveryUnknown) {
     return "SMTP submission outcome is unknown. The provider may already have accepted the message. Do not resend automatically; verify this submission with the provider or recipients before retrying." + (result.error ? ` Details: ${result.error}` : "");
@@ -63106,7 +63529,7 @@ function findSmtpIdentity(env, requestedFrom, primaryFrom) {
 function readKeychainPassword(service, account) {
   for (const kind of ["find-internet-password", "find-generic-password"]) {
     try {
-      const out = execFileSync("security", [kind, "-s", service, "-a", account, "-w"], {
+      const out = execFileSync2("security", [kind, "-s", service, "-a", account, "-w"], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"]
       });
