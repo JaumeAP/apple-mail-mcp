@@ -1,5 +1,27 @@
 ## [Unreleased]
 
+## [2.20.80-jap.1] - 2026-12-17 (JaumeAP fork)
+
+Merges upstream 2.20.78 to 2.20.80: a rejected TLS certificate is a known unsent failure (2.20.78), dependency bumps (2.20.79) and the `semver` override floor (2.20.80). `build/` is regenerated.
+
+## [2.20.80] - 2026-12-16
+
+### Security
+
+- **Raised the `semver` override floor to `>=7.8.6 <8`** (GHSA-rfgr-cjwv-66j6, moderate: ReDoS in range parsing). Dev-only, reached via `@vitest/coverage-v8` -> `istanbul-lib-report` -> `make-dir`; not in the shipped bundle.
+
+## [2.20.79] - 2026-12-16
+
+### Changed
+
+- Dependency bump via Dependabot; committed bundle rebuilt. (automated)
+
+## [2.20.78] - 2026-12-12
+
+### Fixed
+
+- **A rejected TLS certificate no longer reports `deliveryUnknown`.** Nodemailer labels a failed certificate check `ESOCKET`/`CONN` and keeps the TLS code in `originalCode`. `ESOCKET`/`CONN` alone has to stay unknown, because a socket can close after DATA, so a hostname mismatch, an incomplete chain or an expired certificate came back as an unknown outcome with no error text, although the check runs during the handshake, before AUTH and DATA. `ERR_TLS_CERT_ALTNAME_INVALID`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `UNABLE_TO_GET_ISSUER_CERT(_LOCALLY)`, `SELF_SIGNED_CERT_IN_CHAIN`, `DEPTH_ZERO_SELF_SIGNED_CERT`, `CERT_HAS_EXPIRED`, `CERT_NOT_YET_VALID`, `CERT_REVOKED` and `CERT_UNTRUSTED` are now a known unsent failure that carries the error. A reset connection stays unknown. `build/` is regenerated.
+
 ## [2.20.77-jap.3] - 2026-12-17 (JaumeAP fork)
 
 The choice of Sent mailbox introduced in `2.20.77-jap.2` only considers the `\Sent` mailbox and Sent-named mailboxes at the top level or directly under INBOX, so a `Trash/Sent` or a shared `Sent Items` cannot receive the copy. The `\Sent` mailbox is also searched for a copy the server filed itself before appending.
