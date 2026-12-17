@@ -615,6 +615,42 @@ describe("reply and forward transport routing", () => {
     expectNoApple(d);
   });
 
+  it("refuses an HTML-only IMAP forward with a body when written to another own account", async () => {
+    const d = fixture();
+    d.mail.listAccountsChecked.mockReturnValue({
+      failed: false,
+      accounts: [
+        {
+          name: "Other",
+          email: "other@own.example",
+          addresses: ["other@own.example"],
+          enabled: true,
+        },
+      ],
+    });
+    d.imapSource.mockResolvedValue({
+      raw: raw
+        .replace("text/plain", "text/html")
+        .replace(
+          "To: me@example.com, alias@example.com, teammate@example.com",
+          "To: other@own.example"
+        ),
+      subject: "Project update",
+      accountUser: cfg.user,
+    });
+    const result = await runForward(d, {
+      id,
+      to: ["colleague@example.com"],
+      body: "For review.",
+      send: true,
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).toContain("plain-text");
+    expect(d.mail.listAccountsChecked).toHaveBeenCalled();
+    expect(d.smtpSend).not.toHaveBeenCalled();
+    expect(d.mail.forwardMessage).not.toHaveBeenCalled();
+  });
+
   it("refuses a numeric forward when Mail.app cannot return its body", async () => {
     const d = fixture();
     d.mail.getRawSource.mockReturnValue(raw);

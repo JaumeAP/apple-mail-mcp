@@ -345,7 +345,12 @@ async function runCompose(deps: ComposeDeps, args: ComposeArgs): Promise<ToolRes
         throw new Error(
           `The original message was written to ${other}, not to the configured SMTP identity. Omit transport to ${verb} it from that address through Mail.app.`
         );
-      if (other) smtp = false;
+      if (other) {
+        // A body or files make Mail.app replace the forward's own content with the quoted text.
+        if (args.kind === "forward" && (args.body || attachmentCount))
+          requireForwardText(smtpOriginal.plainText);
+        smtp = false;
+      }
     } catch (error) {
       return smtpFailure(error);
     }
