@@ -1101,6 +1101,8 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     ["INBOX/Sent", "INBOX.Sent"],
     // Mail gives the full path: a same-named leaf elsewhere is someone else's folder.
     ["Sent Items", "Sent"],
+    // Mail hides an INBOX path prefix.
+    ["Outgoing", "INBOX.Outgoing"],
     // Mail cannot be asked, or names a mailbox the server does not list.
     [undefined, "Sent"],
     ["Gone", "Sent"],
@@ -1112,7 +1114,9 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
         { path: "Sent", name: "Sent", specialUse: "\\Sent" },
         { path: "Sent Messages", name: "Sent Messages" },
         { path: "INBOX/Elements enviats", name: "Elements enviats" },
-        { path: "INBOX.Sent", name: "Sent" },
+        { path: "INBOX.Sent", name: "Sent", delimiter: "." },
+        { path: "INBOX.Outgoing", name: "Outgoing", delimiter: "." },
+        { path: "sent messages", name: "sent messages" },
         { path: "Shared/colleague/Sent Items", name: "Sent Items" },
       ],
       append: async (path: string) => ({ destination: path }),
@@ -1164,6 +1168,23 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
       alreadyFiled: true,
     });
     expect(appended).toBe(0);
+  });
+
+  it("without an answer from Mail, files in the advertised \\Sent before a shared leaf named Sent", async () => {
+    const client: ImapClientLike = {
+      ...makeClient([], {}),
+      list: async () => [
+        { path: "shared.colleague.Sent", name: "Sent" },
+        { path: "Junk.Sent", name: "Sent", specialUse: "\\Sent", specialUseSource: "name" },
+        { path: "INBOX.Sent Messages", name: "Sent Messages", specialUse: "\\Sent" },
+      ],
+      append: async (path: string) => ({ destination: path }),
+    };
+    const r = await imapAppendSentCopy("rob@example.com", "raw", {
+      config: cfg,
+      connect: async () => client,
+    });
+    expect(r.mailbox).toBe("INBOX.Sent Messages");
   });
 
   it("on Gmail also finds the copy Gmail filed in \\Sent when Mail names another mailbox", async () => {

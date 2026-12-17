@@ -189,6 +189,8 @@ interface ImapMailboxListing {
   name: string;
   /** RFC 6154 special-use flag ("\\Trash", "\\Sent", …) when the server advertises it. */
   specialUse?: string;
+  /** imapflow: "name" when `specialUse` was guessed from the name, not advertised. */
+  specialUseSource?: string;
   /** Includes "\\Noselect" for hierarchy containers that cannot be opened. */
   flags?: Set<string>;
 }
@@ -2800,16 +2802,20 @@ export async function imapAppendSentCopy(
     return await withClient({ ...deps, account: deps.account ?? smtpUser }, async (client, cfg) => {
       const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
       // The account's own setting in Mail decides; a server may hold both
-      // "Sent" and "Sent Messages". Without an answer, resolve as before.
+      // "Sent" and "Sent Messages". Without an answer, the mailbox the server
+      // flags \Sent comes before any match by name, which may be a shared one.
+      const boxes = await client.list().catch(() => []);
+      const special = boxes.find(
+        (b) => b.specialUse?.toLowerCase() === "\\sent" && b.specialUseSource !== "name"
+      )?.path;
       const path =
-        (await configuredSentPath(client, accountSentMailbox(smtpUser, cfg.host))) ??
+        configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ??
+        special ??
         (await resolveMailboxPath(client, "sent", "list"));
       if (messageId) {
         const budget = gmail ? (opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS) : 0;
         const interval = Math.max(1, opts.gmailPollIntervalMs ?? SENT_COPY_GMAIL_POLL_INTERVAL_MS);
         // A server that files its own copy does it in \Sent, which may not be `path`.
-        const boxes = await client.list().catch(() => []);
-        const special = boxes.find((b) => b.specialUse?.toLowerCase() === "\\sent")?.path;
         // Only the first one is polled: \Sent is where a late server copy lands.
         for (const [i, box] of [...new Set([special ?? path, path])].entries()) {
           if (await sentCopyPresent(client, box, messageId, i ? 0 : budget, interval, sleep, now)) {
@@ -2880,20 +2886,25 @@ return ""`,
 }
 
 /**
- * The server's own path for Mail's `/`-joined mailbox path, when exactly one
- * mailbox has it. Never matched by leaf name, which could be someone else's.
- * shortcut: knows the `/` and `.` delimiters only, add others if a server needs them.
+ * The server's own path for Mail's `/`-joined mailbox path: a byte-exact match,
+ * else the only mailbox with that path, else the only one with it under INBOX
+ * (Mail hides an `INBOX` path prefix). Never matched by leaf name, which could
+ * be someone else's.
  */
-async function configuredSentPath(
-  client: ImapClientLike,
+function configuredSentPath(
+  boxes: readonly (Pick<ImapMailboxListing, "path"> & { delimiter?: string })[],
   mailPath: string | undefined
-): Promise<string | undefined> {
+): string | undefined {
   if (!mailPath) return undefined;
-  const wanted = new Set([mailboxNameKey(mailPath), mailboxNameKey(mailPath.replace(/\//g, "."))]);
-  const hits = (await client.list().catch(() => [])).filter((b) =>
-    wanted.has(mailboxNameKey(b.path))
-  );
-  return hits.length === 1 ? hits[0].path : undefined;
+  const exact = boxes.find((b) => b.path === mailPath);
+  if (exact) return exact.path;
+  for (const wanted of [mailPath, `INBOX/${mailPath}`].map(mailboxNameKey)) {
+    const hits = boxes.filter(
+      (b) => mailboxNameKey(b.delimiter ? b.path.split(b.delimiter).join("/") : b.path) === wanted
+    );
+    if (hits.length) return hits.length === 1 ? hits[0].path : undefined;
+  }
+  return undefined;
 }
 
 /** Search `path` for `messageId`, re-checking every `interval` ms until
