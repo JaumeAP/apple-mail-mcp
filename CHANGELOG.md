@@ -2,7 +2,7 @@
 
 ## [2.20.80-jap.4] - 2026-12-17 (JaumeAP fork)
 
-A reply or forward of a message written to another of the user's Mail accounts (mail forwarded in from that address) leaves from that address, through Mail.app, instead of from the configured SMTP identity; an explicit `transport: "smtp"` is refused for it. With `APPLE_MAIL_MCP_DEFAULT_ACCOUNT` set, `send-email` and `send-serial-email` refuse a new message that names no `account` so the caller asks the user, unless it is marked `automatic: true`, which sends from that account. A reply or forward of a message written to an address in `APPLE_MAIL_MCP_SMTP_ALLOWED_FROM` is sent over SMTP as that address, and mail sent as `APPLE_MAIL_MCP_DEFAULT_ACCOUNT` or an allowed alias carries it as `Reply-To` unless the caller sets one.
+A reply or forward of a message written to another of the user's Mail accounts (mail forwarded in from that address) leaves from that address, through Mail.app, instead of from the configured SMTP identity; an explicit `transport: "smtp"` is refused for it. With `APPLE_MAIL_MCP_AUTOMATIC_FROM` set (an address the SMTP config is allowed to send as), `send-email` and `send-serial-email` refuse a new message that names no `account` so the caller asks the user, unless it is marked `automatic: true`, which sends from that account. A reply or forward of a message written to an address in `APPLE_MAIL_MCP_SMTP_ALLOWED_FROM` is sent over SMTP as that address, and mail sent as `APPLE_MAIL_MCP_AUTOMATIC_FROM` or an allowed alias carries it as `Reply-To` unless the caller sets one.
 
 ## [2.20.80-jap.3] - 2026-12-17 (JaumeAP fork)
 

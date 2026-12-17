@@ -67005,7 +67005,7 @@ function pickSenderAddress(input2, accounts) {
 }
 function resolveNewSender(options, env = process.env) {
   const { account, threaded, automatic } = options;
-  const fallback = env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim();
+  const fallback = env.APPLE_MAIL_MCP_AUTOMATIC_FROM?.trim();
   if (account || threaded || !fallback) return { account };
   if (!automatic)
     return {
@@ -67270,7 +67270,7 @@ function buildMailOptions(opts, from, attachments) {
 }
 function repliesToItself(from) {
   const own2 = [
-    process.env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT ?? "",
+    process.env.APPLE_MAIL_MCP_AUTOMATIC_FROM ?? "",
     ...(process.env[SMTP_ENV.allowedFrom] ?? "").split(",")
   ].map((address2) => address2.trim().toLowerCase());
   const address = extractAddress(from).toLowerCase();
@@ -110796,7 +110796,7 @@ function smtpSenderFor(original, cfg) {
   const recipients2 = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
   if ([cfg.user, cfg.from].some((a) => recipients2.includes(extractAddress(a).toLowerCase())))
     return cfg.from;
-  return cfg.allowedFrom?.find((a) => recipients2.includes(a.trim().toLowerCase())) ?? cfg.from;
+  return cfg.allowedFrom?.find((a) => recipients2.includes(extractAddress(a).toLowerCase())) ?? cfg.from;
 }
 function otherOwnRecipient(deps, original, cfg) {
   const recipients2 = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
@@ -110806,8 +110806,10 @@ function otherOwnRecipient(deps, original, cfg) {
   if (!recipients2.length || recipients2.some((a) => identities.includes(a))) return void 0;
   const checked = deps.mail.listAccountsChecked?.();
   if (!checked) return void 0;
-  if (checked.failed)
+  if (checked.failed) {
+    if (!process.env.APPLE_MAIL_MCP_AUTOMATIC_FROM?.trim()) return void 0;
     throw new Error("Cannot verify which address the original was written to; nothing was sent.");
+  }
   const own2 = checked.accounts.filter((account) => account.enabled).flatMap((account) => account.addresses.map((a) => a.trim().toLowerCase()));
   return recipients2.find((a) => own2.includes(a));
 }
@@ -112359,7 +112361,7 @@ function withSafetyAnnotations(name2, annotations) {
 init_mailRecovery();
 init_auditLog();
 var AUTOMATIC_SEND_SCHEMA = external_exports.boolean().optional().describe(
-  "True only for a send no user asked for in this conversation (scheduled or unattended): with no account, it goes out from APPLE_MAIL_MCP_DEFAULT_ACCOUNT."
+  "True only for a send no user asked for in this conversation (scheduled or unattended): with no account, it goes out from APPLE_MAIL_MCP_AUTOMATIC_FROM."
 );
 if (process.argv.includes(BODY_INDEX_BUILDER_ARG) && process.send) {
   runBuilderProcess(

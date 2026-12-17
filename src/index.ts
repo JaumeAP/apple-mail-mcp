@@ -59,7 +59,7 @@ const AUTOMATIC_SEND_SCHEMA = z
   .boolean()
   .optional()
   .describe(
-    "True only for a send no user asked for in this conversation (scheduled or unattended): with no account, it goes out from APPLE_MAIL_MCP_DEFAULT_ACCOUNT."
+    "True only for a send no user asked for in this conversation (scheduled or unattended): with no account, it goes out from APPLE_MAIL_MCP_AUTOMATIC_FROM."
   );
 import {
   runThreadedDraft,

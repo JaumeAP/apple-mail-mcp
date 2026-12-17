@@ -9,7 +9,7 @@ import { extractAddress, pickSenderAddress, resolveNewSender } from "@/utils/sen
 import type { Account } from "@/types.js";
 
 describe("resolveNewSender", () => {
-  const env = { APPLE_MAIL_MCP_DEFAULT_ACCOUNT: "Cinema" };
+  const env = { APPLE_MAIL_MCP_AUTOMATIC_FROM: "Cinema" };
   it("asks for the account of a send the user directs", () => {
     expect(resolveNewSender({}, env)).toEqual({ error: expect.stringContaining("Ask the user") });
   });

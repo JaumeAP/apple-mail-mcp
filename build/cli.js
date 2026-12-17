@@ -63698,7 +63698,7 @@ function buildMailOptions(opts, from, attachments) {
 }
 function repliesToItself(from) {
   const own = [
-    process.env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT ?? "",
+    process.env.APPLE_MAIL_MCP_AUTOMATIC_FROM ?? "",
     ...(process.env[SMTP_ENV.allowedFrom] ?? "").split(",")
   ].map((address2) => address2.trim().toLowerCase());
   const address = extractAddress(from).toLowerCase();

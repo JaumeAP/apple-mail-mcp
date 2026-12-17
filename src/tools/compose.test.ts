@@ -111,9 +111,15 @@ describe("answering from the address the message was written to", () => {
   it("sends nothing when Mail's accounts cannot be read", async () => {
     const d = setup();
     d.mail.listAccountsChecked.mockReturnValue({ failed: true, accounts: [] });
-    expect((await runReply(d, args)).isError).toBe(true);
-    expect(d.smtpSend).not.toHaveBeenCalled();
-    expect(d.mail.replyToMessage).not.toHaveBeenCalled();
+    vi.stubEnv("APPLE_MAIL_MCP_AUTOMATIC_FROM", "me@cinema.test");
+    try {
+      expect((await runReply(d, args)).isError).toBe(true);
+      expect(d.smtpSend).not.toHaveBeenCalled();
+      expect(d.mail.replyToMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect((await runReply(d, args)).structuredContent?.transport).toBe("smtp");
   });
 
   it("recognises a primary SMTP From that carries a display name", async () => {

@@ -222,7 +222,9 @@ function smtpSenderFor(original: OriginalHeaders, cfg: SmtpConfig): string {
   const recipients = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
   if ([cfg.user, cfg.from].some((a) => recipients.includes(extractAddress(a).toLowerCase())))
     return cfg.from;
-  return cfg.allowedFrom?.find((a) => recipients.includes(a.trim().toLowerCase())) ?? cfg.from;
+  return (
+    cfg.allowedFrom?.find((a) => recipients.includes(extractAddress(a).toLowerCase())) ?? cfg.from
+  );
 }
 
 /**
@@ -241,8 +243,11 @@ function otherOwnRecipient(
   if (!recipients.length || recipients.some((a) => identities.includes(a))) return undefined;
   const checked = deps.mail.listAccountsChecked?.();
   if (!checked) return undefined;
-  if (checked.failed)
+  if (checked.failed) {
+    // Only an installation that answers as several addresses can pick the wrong one.
+    if (!process.env.APPLE_MAIL_MCP_AUTOMATIC_FROM?.trim()) return undefined;
     throw new Error("Cannot verify which address the original was written to; nothing was sent.");
+  }
   const own = checked.accounts
     .filter((account) => account.enabled)
     .flatMap((account) => account.addresses.map((a) => a.trim().toLowerCase()));

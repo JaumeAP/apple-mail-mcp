@@ -648,7 +648,7 @@ describe("sendViaSmtp Reply-To (2.18.0, issue #220)", () => {
 
 describe("Reply-To of the default account", () => {
   it("is the default account itself when the message goes out as it, and unset otherwise", async () => {
-    vi.stubEnv("APPLE_MAIL_MCP_DEFAULT_ACCOUNT", "me@cinema.test");
+    vi.stubEnv("APPLE_MAIL_MCP_AUTOMATIC_FROM", "me@cinema.test");
     const opts = { to: ["a@b.c"], subject: "s", body: "b" };
     try {
       const own = (await composeRawMime(opts, "me@cinema.test")).toString();

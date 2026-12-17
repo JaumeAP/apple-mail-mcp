@@ -580,7 +580,7 @@ function buildMailOptions(
 
 function repliesToItself(from: string): boolean {
   const own = [
-    process.env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT ?? "",
+    process.env.APPLE_MAIL_MCP_AUTOMATIC_FROM ?? "",
     ...(process.env[SMTP_ENV.allowedFrom] ?? "").split(","),
   ].map((address) => address.trim().toLowerCase());
   const address = extractAddress(from).toLowerCase();
