@@ -2791,9 +2791,12 @@ export async function imapAppendSentCopy(
   const now = opts.now ?? Date.now;
   try {
     return await withClient({ ...deps, account: deps.account ?? smtpUser }, async (client, cfg) => {
-      const path = await resolveMailboxPath(client, "sent", "list");
+      const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
+      // Not on Gmail, which files its own copy in \Sent.
+      const path =
+        (gmail ? undefined : await mostUsedSentMailbox(client)) ??
+        (await resolveMailboxPath(client, "sent", "list"));
       if (messageId) {
-        const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
         const budget = gmail ? (opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS) : 0;
         const interval = Math.max(1, opts.gmailPollIntervalMs ?? SENT_COPY_GMAIL_POLL_INTERVAL_MS);
         if (await sentCopyPresent(client, path, messageId, budget, interval, sleep, now)) {
@@ -2806,6 +2809,44 @@ export async function imapAppendSentCopy(
     });
   } catch (e) {
     return { attempted: true, success: false, error: errText(e) };
+  }
+}
+
+const SENT_MAILBOX_NAMES = new Set([
+  "sent",
+  "sent messages",
+  "sent items",
+  "sent mail",
+  "enviados",
+  "elementos enviados",
+  "enviats",
+  "elements enviats",
+]);
+
+/**
+ * When the account has several Sent-like mailboxes (`Sent` beside Apple Mail's
+ * `Sent Messages`), neither the literal name nor the \Sent flag says which one
+ * the user reads: the one already holding the most messages does. Undefined
+ * with fewer than two candidates, or when LIST or STATUS fails, so the caller
+ * keeps the ordinary resolution. A tie goes to the \Sent mailbox.
+ */
+async function mostUsedSentMailbox(client: ImapClientLike): Promise<string | undefined> {
+  try {
+    const candidates = (await client.list()).filter(
+      (b) =>
+        b.specialUse?.toLowerCase() === "\\sent" ||
+        SENT_MAILBOX_NAMES.has(nfc(b.name).toLowerCase())
+    );
+    if (candidates.length < 2) return undefined;
+    candidates.sort((a, b) => Number(Boolean(b.specialUse)) - Number(Boolean(a.specialUse)));
+    let best = { path: "", messages: -1 };
+    for (const { path } of candidates) {
+      const messages = (await client.status(path, { messages: true })).messages ?? 0;
+      if (messages > best.messages) best = { path, messages };
+    }
+    return best.path;
+  } catch {
+    return undefined;
   }
 }
 

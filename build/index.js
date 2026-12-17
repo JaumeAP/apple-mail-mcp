@@ -69385,9 +69385,9 @@ async function imapAppendSentCopy(smtpUser, raw, deps = {}, opts = {}) {
   const now = opts.now ?? Date.now;
   try {
     return await withClient({ ...deps, account: deps.account ?? smtpUser }, async (client, cfg) => {
-      const path3 = await resolveMailboxPath(client, "sent", "list");
+      const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
+      const path3 = (gmail ? void 0 : await mostUsedSentMailbox(client)) ?? await resolveMailboxPath(client, "sent", "list");
       if (messageId) {
-        const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
         const budget = gmail ? opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS : 0;
         const interval = Math.max(1, opts.gmailPollIntervalMs ?? SENT_COPY_GMAIL_POLL_INTERVAL_MS);
         if (await sentCopyPresent(client, path3, messageId, budget, interval, sleep2, now)) {
@@ -69400,6 +69400,23 @@ async function imapAppendSentCopy(smtpUser, raw, deps = {}, opts = {}) {
     });
   } catch (e) {
     return { attempted: true, success: false, error: errText2(e) };
+  }
+}
+async function mostUsedSentMailbox(client) {
+  try {
+    const candidates = (await client.list()).filter(
+      (b) => b.specialUse?.toLowerCase() === "\\sent" || SENT_MAILBOX_NAMES.has(nfc(b.name).toLowerCase())
+    );
+    if (candidates.length < 2) return void 0;
+    candidates.sort((a, b) => Number(Boolean(b.specialUse)) - Number(Boolean(a.specialUse)));
+    let best = { path: "", messages: -1 };
+    for (const { path: path3 } of candidates) {
+      const messages = (await client.status(path3, { messages: true })).messages ?? 0;
+      if (messages > best.messages) best = { path: path3, messages };
+    }
+    return best.path;
+  } catch {
+    return void 0;
   }
 }
 async function sentCopyPresent(client, path3, messageId, budget, interval, sleep2, now) {
@@ -70602,7 +70619,7 @@ async function imapThread(id, deps = {}, limit = 50) {
     true
   );
 }
-var import_imapflow, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, MAX_HTML_SCAN_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
+var import_imapflow, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, SENT_MAILBOX_NAMES, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, MAX_HTML_SCAN_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
 var init_imapClient = __esm({
   "src/services/imapClient.ts"() {
     "use strict";
@@ -70721,6 +70738,16 @@ var init_imapClient = __esm({
     SENT_COPY_GMAIL_POLL_MS = 3e3;
     SENT_COPY_GMAIL_POLL_INTERVAL_MS = 500;
     GMAIL_HOST = /(^|\.)(gmail|googlemail)\.com$/i;
+    SENT_MAILBOX_NAMES = /* @__PURE__ */ new Set([
+      "sent",
+      "sent messages",
+      "sent items",
+      "sent mail",
+      "enviados",
+      "elementos enviados",
+      "enviats",
+      "elements enviats"
+    ]);
     MAX_COMPOSE_SOURCE_BYTES = 25 * 1024 * 1024;
     MAX_RFC822_INLINE_BYTES = 6 * 1024 * 1024;
     MAX_RFC822_FILE_BYTES = MAX_COMPOSE_SOURCE_BYTES;

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.20.77-jap.2] - 2026-12-17 (JaumeAP fork)
+
+The Sent copy of an SMTP send is filed in the Sent mailbox the account actually uses: when several exist (`Sent` beside Apple Mail's `Sent Messages`), the one holding the most messages, instead of the one literally named `Sent`. No mailbox is created. Gmail hosts are unchanged.
+
 ## [2.20.77-jap.1] - 2026-12-12 (JaumeAP fork)
 
 Merges upstream 2.20.70 to 2.20.77: `enable-rule`, `disable-rule` and `delete-rule` changes survive a Mail restart (2.20.71), the `native-editor` composition is bounded so replies stop timing out (2.20.74) and attaches files through the editor so the body survives (2.20.76), the unused `paste-unavailable` error is removed (2.20.77), and dependency floors for `cross-spawn` and `minimatch`.
@@ -25,6 +29,7 @@ Kept from the fork: `send-email`'s own `draftId` clean-up (a numeric id, the sta
 ## [2.20.75] - 2026-12-09
 
 ### Changed
+
 - Dependency bump via Dependabot; committed bundle rebuilt. (automated)
 
 ## [2.20.74] - 2026-12-08

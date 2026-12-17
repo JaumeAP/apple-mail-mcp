@@ -1094,6 +1094,32 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     });
   });
 
+  it.each<[string, Record<string, number>, string]>([
+    ["imap.mail.me.com", { Sent: 53, "Sent Messages": 1664, Archive: 9999 }, "Sent Messages"],
+    ["imap.mail.me.com", { Sent: 900, "Sent Messages": 3 }, "Sent"],
+    ["imap.mail.me.com", { Sent: 2, Enviats: 800 }, "Enviats"],
+    ["imap.mail.me.com", { Sent: 5, "Sent Messages": 5 }, "Sent"],
+    // Gmail files its own copy in the \Sent mailbox, so a stray label must not win.
+    ["imap.gmail.com", { Sent: 53, "Sent Messages": 1664 }, "Sent"],
+  ])("on %s with mailboxes %j, files in %s", async (host, counts, expected) => {
+    const client: ImapClientLike = {
+      ...makeClient([], {}),
+      list: async () =>
+        Object.keys(counts).map((path) => ({
+          path,
+          name: path,
+          ...(path === "Sent" && { specialUse: "\\Sent" }),
+        })),
+      status: async (path: string) => ({ path, messages: counts[path] }),
+      append: async (path: string) => ({ destination: path }),
+    };
+    const r = await imapAppendSentCopy("rob@example.com", "raw", {
+      config: { ...cfg, host },
+      connect: async () => client,
+    });
+    expect(r).toEqual({ attempted: true, success: true, mailbox: expected });
+  });
+
   it("reports a server-rejected APPEND as a failure, not a thrown error", async () => {
     const client: ImapClientLike = {
       ...makeClient([], {}),
