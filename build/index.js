@@ -110768,7 +110768,10 @@ async function readOriginalForForward(deps, id) {
   const raw = deps.mail.getRawSource(id);
   if (!raw) return null;
   const content3 = deps.mail.getMessageContent(id);
-  return { original: parseOriginalHeaders(raw), plainText: content3?.plainText ?? "" };
+  return {
+    original: parseOriginalHeaders(raw),
+    plainText: content3?.plainText ?? extractTextBody(raw)
+  };
 }
 async function replyComposeBody(deps, id, body) {
   const source = await readOriginal(deps, id, void 0, true);

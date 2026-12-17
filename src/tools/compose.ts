@@ -185,7 +185,10 @@ async function readOriginalForForward(
   const raw = deps.mail.getRawSource(id);
   if (!raw) return null;
   const content = deps.mail.getMessageContent(id);
-  return { original: parseOriginalHeaders(raw), plainText: content?.plainText ?? "" };
+  return {
+    original: parseOriginalHeaders(raw),
+    plainText: content?.plainText ?? extractTextBody(raw),
+  };
 }
 
 /** Never replace Mail's reply content when the original quote cannot be read. */
