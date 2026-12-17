@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.20.80-jap.3] - 2026-12-17 (JaumeAP fork)
+
+Follow-up to the configured Sent mailbox: it is matched against the server by its full path, never by leaf name; the Mail account is the one logged in as the sender on the IMAP host before any other login or alias; and on Gmail the `\Sent` mailbox is searched for Gmail's own copy even when Mail names another mailbox.
+
 ## [2.20.80-jap.2] - 2026-12-17 (JaumeAP fork)
 
 The Sent copy of an SMTP send is filed in the mailbox that Mail.app has configured as Sent for the account. This replaces the choice by message count of `2.20.77-jap.2` and `-jap.3`. When Mail is not running or names no mailbox the server lists, the previous resolution applies. No mailbox is created.

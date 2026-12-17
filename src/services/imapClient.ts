@@ -2746,7 +2746,7 @@ export interface SentCopyOptions {
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   /** Name of the Sent mailbox configured for an address; default asks Mail.app. */
-  accountSentMailbox?: (address: string) => string | undefined;
+  accountSentMailbox?: (address: string, host: string) => string | undefined;
 }
 
 /** Gmail's SMTP auto-files every submitted message into [Gmail]/Sent Mail. */
@@ -2802,16 +2802,17 @@ export async function imapAppendSentCopy(
       // The account's own setting in Mail decides; a server may hold both
       // "Sent" and "Sent Messages". Without an answer, resolve as before.
       const path =
-        (await configuredSentPath(client, accountSentMailbox(smtpUser))) ??
+        (await configuredSentPath(client, accountSentMailbox(smtpUser, cfg.host))) ??
         (await resolveMailboxPath(client, "sent", "list"));
       if (messageId) {
         const budget = gmail ? (opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS) : 0;
         const interval = Math.max(1, opts.gmailPollIntervalMs ?? SENT_COPY_GMAIL_POLL_INTERVAL_MS);
         // A server that files its own copy does it in \Sent, which may not be `path`.
-        const boxes = gmail ? [] : await client.list().catch(() => []);
+        const boxes = await client.list().catch(() => []);
         const special = boxes.find((b) => b.specialUse?.toLowerCase() === "\\sent")?.path;
-        for (const box of new Set([path, special ?? path])) {
-          if (await sentCopyPresent(client, box, messageId, budget, interval, sleep, now)) {
+        // Only the first one is polled: \Sent is where a late server copy lands.
+        for (const [i, box] of [...new Set([special ?? path, path])].entries()) {
+          if (await sentCopyPresent(client, box, messageId, i ? 0 : budget, interval, sleep, now)) {
             return { attempted: true, success: true, mailbox: box, alreadyFiled: true };
           }
         }
@@ -2826,20 +2827,49 @@ export async function imapAppendSentCopy(
 }
 
 /**
- * Name of the mailbox Mail.app has configured as Sent for the account that owns
- * `address`. Undefined when Mail is not running, has no such account or cannot
- * be asked.
+ * `/`-joined path of the mailbox Mail.app has configured as Sent for the account
+ * that owns `address`, preferring the account logged in as it on `host` (an
+ * Apple ID account can share the login), then any login, then an alias.
+ * Undefined when Mail is not running, has no such account or cannot be asked.
  */
-function mailAccountSentMailbox(address: string): string | undefined {
-  if (/["\\\r\n]/.test(address)) return undefined;
+function mailAccountSentMailbox(address: string, host: string): string | undefined {
+  if (/["\\\r\n]/.test(address + host)) return undefined;
   const res = executeAppleScript(
     `${MAIL_RUNNING_GUARD}
   tell application "Mail"
-    repeat with _mb in mailboxes of sent mailbox
-      try
-        set _acct to account of _mb
-        if (user name of _acct is "${address}") or (email addresses of _acct contains "${address}") then return name of _mb
-      end try
+    repeat with _pass from 1 to 3
+      repeat with _mb in mailboxes of sent mailbox
+        try
+          set _acct to account of _mb
+          if _pass is 3 then
+            set _hit to email addresses of _acct contains "${address}"
+          else
+            set _hit to user name of _acct is "${address}"
+            if _pass is 1 then set _hit to _hit and (server name of _acct is "${host}")
+          end if
+          if _hit then
+            set _path to name of _mb
+            set _box to missing value
+            try
+              set _box to container of _mb
+            end try
+            repeat while _box is not missing value
+              set _class to missing value
+              try
+                set _class to class of _box
+              end try
+              if _class is not mailbox and _class is not container then exit repeat
+              set _path to (name of _box) & "/" & _path
+              set _next to missing value
+              try
+                set _next to container of _box
+              end try
+              set _box to _next
+            end repeat
+            return _path
+          end if
+        end try
+      end repeat
     end repeat
   end tell
 end if
@@ -2849,14 +2879,21 @@ return ""`,
   return (res.success && res.output.trim()) || undefined;
 }
 
-/** The server path of the mailbox `name`, when exactly one matches. */
+/**
+ * The server's own path for Mail's `/`-joined mailbox path, when exactly one
+ * mailbox has it. Never matched by leaf name, which could be someone else's.
+ * shortcut: knows the `/` and `.` delimiters only, add others if a server needs them.
+ */
 async function configuredSentPath(
   client: ImapClientLike,
-  name: string | undefined
+  mailPath: string | undefined
 ): Promise<string | undefined> {
-  if (!name) return undefined;
-  const found = matchMailbox(await client.list().catch(() => []), name);
-  return found.kind === "found" ? found.path : undefined;
+  if (!mailPath) return undefined;
+  const wanted = new Set([mailboxNameKey(mailPath), mailboxNameKey(mailPath.replace(/\//g, "."))]);
+  const hits = (await client.list().catch(() => [])).filter((b) =>
+    wanted.has(mailboxNameKey(b.path))
+  );
+  return hits.length === 1 ? hits[0].path : undefined;
 }
 
 /** Search `path` for `messageId`, re-checking every `interval` ms until

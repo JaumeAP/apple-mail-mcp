@@ -61990,14 +61990,14 @@ async function imapAppendSentCopy(smtpUser, raw, deps = {}, opts = {}) {
   try {
     return await withClient({ ...deps, account: deps.account ?? smtpUser }, async (client, cfg) => {
       const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
-      const path3 = await configuredSentPath(client, accountSentMailbox(smtpUser)) ?? await resolveMailboxPath(client, "sent", "list");
+      const path3 = await configuredSentPath(client, accountSentMailbox(smtpUser, cfg.host)) ?? await resolveMailboxPath(client, "sent", "list");
       if (messageId) {
         const budget = gmail ? opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS : 0;
         const interval = Math.max(1, opts.gmailPollIntervalMs ?? SENT_COPY_GMAIL_POLL_INTERVAL_MS);
-        const boxes = gmail ? [] : await client.list().catch(() => []);
+        const boxes = await client.list().catch(() => []);
         const special = boxes.find((b) => b.specialUse?.toLowerCase() === "\\sent")?.path;
-        for (const box of /* @__PURE__ */ new Set([path3, special ?? path3])) {
-          if (await sentCopyPresent(client, box, messageId, budget, interval, sleep2, now)) {
+        for (const [i, box] of [.../* @__PURE__ */ new Set([special ?? path3, path3])].entries()) {
+          if (await sentCopyPresent(client, box, messageId, i ? 0 : budget, interval, sleep2, now)) {
             return { attempted: true, success: true, mailbox: box, alreadyFiled: true };
           }
         }
@@ -62010,16 +62010,44 @@ async function imapAppendSentCopy(smtpUser, raw, deps = {}, opts = {}) {
     return { attempted: true, success: false, error: errText(e) };
   }
 }
-function mailAccountSentMailbox(address) {
-  if (/["\\\r\n]/.test(address)) return void 0;
+function mailAccountSentMailbox(address, host) {
+  if (/["\\\r\n]/.test(address + host)) return void 0;
   const res = executeAppleScript(
     `${MAIL_RUNNING_GUARD}
   tell application "Mail"
-    repeat with _mb in mailboxes of sent mailbox
-      try
-        set _acct to account of _mb
-        if (user name of _acct is "${address}") or (email addresses of _acct contains "${address}") then return name of _mb
-      end try
+    repeat with _pass from 1 to 3
+      repeat with _mb in mailboxes of sent mailbox
+        try
+          set _acct to account of _mb
+          if _pass is 3 then
+            set _hit to email addresses of _acct contains "${address}"
+          else
+            set _hit to user name of _acct is "${address}"
+            if _pass is 1 then set _hit to _hit and (server name of _acct is "${host}")
+          end if
+          if _hit then
+            set _path to name of _mb
+            set _box to missing value
+            try
+              set _box to container of _mb
+            end try
+            repeat while _box is not missing value
+              set _class to missing value
+              try
+                set _class to class of _box
+              end try
+              if _class is not mailbox and _class is not container then exit repeat
+              set _path to (name of _box) & "/" & _path
+              set _next to missing value
+              try
+                set _next to container of _box
+              end try
+              set _box to _next
+            end repeat
+            return _path
+          end if
+        end try
+      end repeat
     end repeat
   end tell
 end if
@@ -62028,10 +62056,13 @@ return ""`,
   );
   return res.success && res.output.trim() || void 0;
 }
-async function configuredSentPath(client, name2) {
-  if (!name2) return void 0;
-  const found = matchMailbox(await client.list().catch(() => []), name2);
-  return found.kind === "found" ? found.path : void 0;
+async function configuredSentPath(client, mailPath) {
+  if (!mailPath) return void 0;
+  const wanted = /* @__PURE__ */ new Set([mailboxNameKey(mailPath), mailboxNameKey(mailPath.replace(/\//g, "."))]);
+  const hits = (await client.list().catch(() => [])).filter(
+    (b) => wanted.has(mailboxNameKey(b.path))
+  );
+  return hits.length === 1 ? hits[0].path : void 0;
 }
 async function sentCopyPresent(client, path3, messageId, budget, interval, sleep2, now) {
   const deadline = now() + budget;

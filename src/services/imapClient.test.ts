@@ -1097,7 +1097,10 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
   it.each<[string | undefined, string]>([
     ["Sent Messages", "Sent Messages"],
     ["Sent", "Sent"],
-    ["Elements enviats", "INBOX/Elements enviats"],
+    ["INBOX/Elements enviats", "INBOX/Elements enviats"],
+    ["INBOX/Sent", "INBOX.Sent"],
+    // Mail gives the full path: a same-named leaf elsewhere is someone else's folder.
+    ["Sent Items", "Sent"],
     // Mail cannot be asked, or names a mailbox the server does not list.
     [undefined, "Sent"],
     ["Gone", "Sent"],
@@ -1109,6 +1112,8 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
         { path: "Sent", name: "Sent", specialUse: "\\Sent" },
         { path: "Sent Messages", name: "Sent Messages" },
         { path: "INBOX/Elements enviats", name: "Elements enviats" },
+        { path: "INBOX.Sent", name: "Sent" },
+        { path: "Shared/colleague/Sent Items", name: "Sent Items" },
       ],
       append: async (path: string) => ({ destination: path }),
     };
@@ -1159,6 +1164,34 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
       alreadyFiled: true,
     });
     expect(appended).toBe(0);
+  });
+
+  it("on Gmail also finds the copy Gmail filed in \\Sent when Mail names another mailbox", async () => {
+    let selected = "";
+    const client: ImapClientLike = {
+      ...makeClient([], {}),
+      list: async () => [
+        { path: "[Gmail]/Sent Mail", name: "Sent Mail", specialUse: "\\Sent" },
+        { path: "Sent Messages", name: "Sent Messages" },
+      ],
+      getMailboxLock: async (path: string) => {
+        selected = path;
+        return { release: () => undefined };
+      },
+      search: async () => (selected === "[Gmail]/Sent Mail" ? [7] : []),
+    };
+    const r = await imapAppendSentCopy(
+      "rob@example.com",
+      "Message-ID: <a@b>\r\n\r\nx",
+      { config: cfg, connect: async () => client },
+      { accountSentMailbox: () => "Sent Messages", gmailPollMs: 0 }
+    );
+    expect(r).toEqual({
+      attempted: true,
+      success: true,
+      mailbox: "[Gmail]/Sent Mail",
+      alreadyFiled: true,
+    });
   });
 
   it("reports a server-rejected APPEND as a failure, not a thrown error", async () => {
