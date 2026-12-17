@@ -1099,6 +1099,10 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     ["imap.mail.me.com", { Sent: 900, "Sent Messages": 3 }, "Sent"],
     ["imap.mail.me.com", { Sent: 2, Enviats: 800 }, "Enviats"],
     ["imap.mail.me.com", { Sent: 5, "Sent Messages": 5 }, "Sent"],
+    // A same-named folder under Trash, Junk or someone else's namespace never competes.
+    ["imap.mail.me.com", { Sent: 40, "Trash/Sent": 900, "Junk/Sent": 41 }, "Sent"],
+    ["imap.mail.me.com", { Sent: 40, "Shared/colleague/Sent Items": 12000 }, "Sent"],
+    ["imap.mail.me.com", { Sent: 40, "INBOX.Sent Messages": 900 }, "INBOX.Sent Messages"],
     // Gmail files its own copy in the \Sent mailbox, so a stray label must not win.
     ["imap.gmail.com", { Sent: 53, "Sent Messages": 1664 }, "Sent"],
   ])("on %s with mailboxes %j, files in %s", async (host, counts, expected) => {
@@ -1107,7 +1111,7 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
       list: async () =>
         Object.keys(counts).map((path) => ({
           path,
-          name: path,
+          name: path.split(/[/.]/).at(-1) ?? path,
           ...(path === "Sent" && { specialUse: "\\Sent" }),
         })),
       status: async (path: string) => ({ path, messages: counts[path] }),
@@ -1118,6 +1122,39 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
       connect: async () => client,
     });
     expect(r).toEqual({ attempted: true, success: true, mailbox: expected });
+  });
+
+  it("does not append when the server already filed its copy in the \\Sent mailbox", async () => {
+    let selected = "";
+    let appended = 0;
+    const client: ImapClientLike = {
+      ...makeClient([], {}),
+      list: async () => [
+        { path: "Sent Items", name: "Sent Items", specialUse: "\\Sent" },
+        { path: "Sent", name: "Sent" },
+      ],
+      status: async (path: string) => ({ path, messages: path === "Sent" ? 900 : 40 }),
+      getMailboxLock: async (path: string) => {
+        selected = path;
+        return { release: () => undefined };
+      },
+      search: async () => (selected === "Sent Items" ? [7] : []),
+      append: async (path: string) => {
+        appended++;
+        return { destination: path };
+      },
+    };
+    const r = await imapAppendSentCopy("rob@example.com", "Message-ID: <a@b>\r\n\r\nx", {
+      config: { ...cfg, host: "outlook.office365.com" },
+      connect: async () => client,
+    });
+    expect(r).toEqual({
+      attempted: true,
+      success: true,
+      mailbox: "Sent Items",
+      alreadyFiled: true,
+    });
+    expect(appended).toBe(0);
   });
 
   it("reports a server-rejected APPEND as a failure, not a thrown error", async () => {

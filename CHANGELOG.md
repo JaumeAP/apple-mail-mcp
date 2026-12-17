@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.20.77-jap.3] - 2026-12-17 (JaumeAP fork)
+
+The choice of Sent mailbox introduced in `2.20.77-jap.2` only considers the `\Sent` mailbox and Sent-named mailboxes at the top level or directly under INBOX, so a `Trash/Sent` or a shared `Sent Items` cannot receive the copy. The `\Sent` mailbox is also searched for a copy the server filed itself before appending.
+
 ## [2.20.77-jap.2] - 2026-12-17 (JaumeAP fork)
 
 The Sent copy of an SMTP send is filed in the Sent mailbox the account actually uses: when several exist (`Sent` beside Apple Mail's `Sent Messages`), the one holding the most messages, instead of the one literally named `Sent`. No mailbox is created. Gmail hosts are unchanged.

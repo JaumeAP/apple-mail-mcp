@@ -2799,8 +2799,13 @@ export async function imapAppendSentCopy(
       if (messageId) {
         const budget = gmail ? (opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS) : 0;
         const interval = Math.max(1, opts.gmailPollIntervalMs ?? SENT_COPY_GMAIL_POLL_INTERVAL_MS);
-        if (await sentCopyPresent(client, path, messageId, budget, interval, sleep, now)) {
-          return { attempted: true, success: true, mailbox: path, alreadyFiled: true };
+        // A server that files its own copy does it in \Sent, which may not be `path`.
+        const boxes = gmail ? [] : await client.list().catch(() => []);
+        const special = boxes.find((b) => b.specialUse?.toLowerCase() === "\\sent")?.path;
+        for (const box of new Set([path, special ?? path])) {
+          if (await sentCopyPresent(client, box, messageId, budget, interval, sleep, now)) {
+            return { attempted: true, success: true, mailbox: box, alreadyFiled: true };
+          }
         }
       }
       const res = await client.append(path, raw, ["\\Seen"]);
@@ -2835,7 +2840,11 @@ async function mostUsedSentMailbox(client: ImapClientLike): Promise<string | und
     const candidates = (await client.list()).filter(
       (b) =>
         b.specialUse?.toLowerCase() === "\\sent" ||
-        SENT_MAILBOX_NAMES.has(nfc(b.name).toLowerCase())
+        // By name only at the top level or directly under INBOX, so Trash/Sent
+        // or a colleague's Shared/…/Sent Items never competes.
+        (SENT_MAILBOX_NAMES.has(nfc(b.name).toLowerCase()) &&
+          (b.path === b.name ||
+            (/^inbox.$/i.test(b.path.slice(0, -b.name.length)) && b.path.endsWith(b.name))))
     );
     if (candidates.length < 2) return undefined;
     candidates.sort((a, b) => Number(Boolean(b.specialUse)) - Number(Boolean(a.specialUse)));
