@@ -5,8 +5,23 @@
  * exact address first.
  */
 import { describe, expect, it } from "vitest";
-import { extractAddress, pickSenderAddress } from "@/utils/senderAccount.js";
+import { extractAddress, pickSenderAddress, resolveNewSender } from "@/utils/senderAccount.js";
 import type { Account } from "@/types.js";
+
+describe("resolveNewSender", () => {
+  const env = { APPLE_MAIL_MCP_DEFAULT_ACCOUNT: "Cinema" };
+  it("asks for the account of a send the user directs", () => {
+    expect(resolveNewSender({}, env)).toEqual({ error: expect.stringContaining("Ask the user") });
+  });
+  it("sends an automatic message from the default account", () => {
+    expect(resolveNewSender({ automatic: true }, env)).toEqual({ account: "Cinema" });
+  });
+  it("keeps a named account, a threaded message and an unconfigured server as they were", () => {
+    expect(resolveNewSender({ account: "Work" }, env)).toEqual({ account: "Work" });
+    expect(resolveNewSender({ threaded: true }, env)).toEqual({ account: undefined });
+    expect(resolveNewSender({}, {})).toEqual({ account: undefined });
+  });
+});
 
 const acct = (name: string, enabled: boolean, addresses: string[]): Account => ({
   name,

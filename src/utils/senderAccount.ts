@@ -62,6 +62,29 @@ export function pickSenderAddress(input: string, accounts: Account[]): SenderRes
 }
 
 /**
+ * The `account` to send a new message from. Without
+ * `APPLE_MAIL_MCP_DEFAULT_ACCOUNT` (a Mail account name) nothing changes. With
+ * it, an unthreaded send that names no account goes out from that account when
+ * it is `automatic`, and is refused otherwise so the caller asks the user.
+ */
+export function resolveNewSender(
+  options: { account?: string; transport?: string; threaded?: boolean; automatic?: boolean },
+  env: NodeJS.ProcessEnv = process.env
+): { account?: string } | { error: string } {
+  const { account, transport, threaded, automatic } = options;
+  const fallback = env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim();
+  if (account || threaded || !fallback) return { account };
+  if (!automatic)
+    return {
+      error:
+        "Nothing was sent. Ask the user which account this new message goes out from (list-accounts names them), " +
+        "then call again with that `account`. Only for a send no user asked for in this conversation " +
+        `(a scheduled or unattended task), pass automatic: true to send from "${fallback}".`,
+    };
+  return { account: transport === "smtp" ? undefined : fallback };
+}
+
+/**
  * AppleScript run after `set sender` and before `send`/save-as-draft: reads the
  * sender back and, unless it is exactly `address`, deletes the message and
  * returns `error:<reason>` without sending (the `error:` convention of the other

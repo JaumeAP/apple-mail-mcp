@@ -217,6 +217,28 @@ function requireScopedSmtpIdentity(deps: ComposeDeps, scope: SourceScope, cfg: S
 }
 
 /**
+ * The address of another enabled Mail account that `original` was written to,
+ * when none of its to/cc recipients is an SMTP identity.
+ */
+function otherOwnRecipient(
+  deps: ComposeDeps,
+  original: OriginalHeaders,
+  cfg: SmtpConfig
+): string | undefined {
+  const recipients = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
+  const identities = [cfg.user, cfg.from, ...(cfg.allowedFrom ?? [])].map((a) =>
+    a.trim().toLowerCase()
+  );
+  if (!recipients.length || recipients.some((a) => identities.includes(a))) return undefined;
+  const checked = deps.mail.listAccountsChecked?.();
+  if (!checked || checked.failed) return undefined;
+  const own = checked.accounts
+    .filter((account) => account.enabled)
+    .flatMap((account) => account.addresses.map((a) => a.trim().toLowerCase()));
+  return recipients.find((a) => own.includes(a));
+}
+
+/**
  * Forward body for the AppleScript path: only rebuilds content when a body
  * was passed to prepend — matching the pre-fix behavior of leaving Mail's own
  * forward content untouched when there's nothing of ours to merge into it —
@@ -273,7 +295,7 @@ async function runCompose(deps: ComposeDeps, args: ComposeArgs): Promise<ToolRes
   }
   const attachmentCount = attachments?.length ?? 0;
   const withFiles = attachmentCount ? ` with ${attachmentCount} attachment(s)` : "";
-  const smtp =
+  let smtp =
     !nativeEditor &&
     send &&
     transport !== "applescript" &&
@@ -288,6 +310,28 @@ async function runCompose(deps: ComposeDeps, args: ComposeArgs): Promise<ToolRes
       return errorResponse(
         `Failed to ${verb} message "${id}": ${error instanceof Error ? error.message : String(error)}`
       );
+    }
+  }
+  const smtpFailure = (error: unknown) =>
+    errorResponse(
+      `Failed to ${verb} message "${id}" via SMTP: ${error instanceof Error ? error.message : String(error)} No AppleScript fallback was attempted.`
+    );
+  // A message forwarded in from another of the user's accounts is answered from
+  // the address it was written to, which only Mail.app can send as.
+  let smtpOriginal = scopedOriginal;
+  if (smtp) {
+    try {
+      const cfg = deps.smtpConfig();
+      if (scope) requireScopedSmtpIdentity(deps, scope, cfg);
+      smtpOriginal ??= await readOriginal(deps, id, cfg, args.kind === "reply");
+      const other = otherOwnRecipient(deps, smtpOriginal.original, cfg);
+      if (other && transport === "smtp")
+        throw new Error(
+          `The original message was written to ${other}, not to the configured SMTP identity. Omit transport to ${verb} it from that address through Mail.app.`
+        );
+      if (other) smtp = false;
+    } catch (error) {
+      return smtpFailure(error);
     }
   }
   let mutationScope: (SourceScope & { messageId: string }) | undefined;
@@ -307,9 +351,7 @@ async function runCompose(deps: ComposeDeps, args: ComposeArgs): Promise<ToolRes
   if (smtp) {
     try {
       const cfg = deps.smtpConfig();
-      if (scope) requireScopedSmtpIdentity(deps, scope, cfg);
-      const { original, plainText } =
-        scopedOriginal ?? (await readOriginal(deps, id, cfg, args.kind === "reply"));
+      const { original, plainText } = smtpOriginal!;
       if (args.kind === "forward" && plainText === null)
         throw new Error(
           "The original message has no readable plain-text body. SMTP forwarding would omit its content; explicitly select transport=applescript to forward it with Mail.app."
@@ -384,9 +426,7 @@ async function runCompose(deps: ComposeDeps, args: ComposeArgs): Promise<ToolRes
     } catch (error) {
       // Once SMTP is selected, failures must not change the sender/format or
       // risk a second delivery through a different transport.
-      return errorResponse(
-        `Failed to ${verb} message "${id}" via SMTP: ${error instanceof Error ? error.message : String(error)} No AppleScript fallback was attempted.`
-      );
+      return smtpFailure(error);
     }
   }
 

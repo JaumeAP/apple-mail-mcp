@@ -101749,6 +101749,16 @@ function pickSenderAddress(input2, accounts) {
     error: `No enabled Mail account or address matches "${input2}", so nothing was sent or saved. ${describe3(accounts)}`
   };
 }
+function resolveNewSender(options, env = process.env) {
+  const { account, transport: transport2, threaded, automatic } = options;
+  const fallback = env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim();
+  if (account || threaded || !fallback) return { account };
+  if (!automatic)
+    return {
+      error: `Nothing was sent. Ask the user which account this new message goes out from (list-accounts names them), then call again with that \`account\`. Only for a send no user asked for in this conversation (a scheduled or unattended task), pass automatic: true to send from "${fallback}".`
+    };
+  return { account: transport2 === "smtp" ? void 0 : fallback };
+}
 function senderGuardScript(safeAddress) {
   const check2 = safeAddress ? `
         if not (actualSender is "${safeAddress}" or actualSender ends with "<${safeAddress}>") then
@@ -110764,6 +110774,17 @@ function requireScopedSmtpIdentity(deps, scope, cfg) {
     throw new Error("The source Mail account does not match the configured SMTP identity.");
   }
 }
+function otherOwnRecipient(deps, original, cfg) {
+  const recipients2 = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
+  const identities = [cfg.user, cfg.from, ...cfg.allowedFrom ?? []].map(
+    (a) => a.trim().toLowerCase()
+  );
+  if (!recipients2.length || recipients2.some((a) => identities.includes(a))) return void 0;
+  const checked = deps.mail.listAccountsChecked?.();
+  if (!checked || checked.failed) return void 0;
+  const own2 = checked.accounts.filter((account) => account.enabled).flatMap((account) => account.addresses.map((a) => a.trim().toLowerCase()));
+  return recipients2.find((a) => own2.includes(a));
+}
 async function forwardComposeBody(deps, id, body, hasAttachments = false) {
   if (!body && !hasAttachments) return body;
   const source = await readOriginalForForward(deps, id);
@@ -110804,7 +110825,7 @@ async function runCompose(deps, args) {
   }
   const attachmentCount = attachments?.length ?? 0;
   const withFiles = attachmentCount ? ` with ${attachmentCount} attachment(s)` : "";
-  const smtp = !nativeEditor && send && transport2 !== "applescript" && (transport2 === "smtp" || deps.smtpConfigured());
+  let smtp = !nativeEditor && send && transport2 !== "applescript" && (transport2 === "smtp" || deps.smtpConfigured());
   let scopedOriginal;
   if (scope) {
     try {
@@ -110813,6 +110834,25 @@ async function runCompose(deps, args) {
       return errorResponse(
         `Failed to ${verb} message "${id}": ${error63 instanceof Error ? error63.message : String(error63)}`
       );
+    }
+  }
+  const smtpFailure = (error63) => errorResponse(
+    `Failed to ${verb} message "${id}" via SMTP: ${error63 instanceof Error ? error63.message : String(error63)} No AppleScript fallback was attempted.`
+  );
+  let smtpOriginal = scopedOriginal;
+  if (smtp) {
+    try {
+      const cfg = deps.smtpConfig();
+      if (scope) requireScopedSmtpIdentity(deps, scope, cfg);
+      smtpOriginal ??= await readOriginal(deps, id, cfg, args.kind === "reply");
+      const other = otherOwnRecipient(deps, smtpOriginal.original, cfg);
+      if (other && transport2 === "smtp")
+        throw new Error(
+          `The original message was written to ${other}, not to the configured SMTP identity. Omit transport to ${verb} it from that address through Mail.app.`
+        );
+      if (other) smtp = false;
+    } catch (error63) {
+      return smtpFailure(error63);
     }
   }
   let mutationScope;
@@ -110829,8 +110869,7 @@ async function runCompose(deps, args) {
   if (smtp) {
     try {
       const cfg = deps.smtpConfig();
-      if (scope) requireScopedSmtpIdentity(deps, scope, cfg);
-      const { original, plainText } = scopedOriginal ?? await readOriginal(deps, id, cfg, args.kind === "reply");
+      const { original, plainText } = smtpOriginal;
       if (args.kind === "forward" && plainText === null)
         throw new Error(
           "The original message has no readable plain-text body. SMTP forwarding would omit its content; explicitly select transport=applescript to forward it with Mail.app."
@@ -110892,9 +110931,7 @@ async function runCompose(deps, args) {
         }
       );
     } catch (error63) {
-      return errorResponse(
-        `Failed to ${verb} message "${id}" via SMTP: ${error63 instanceof Error ? error63.message : String(error63)} No AppleScript fallback was attempted.`
-      );
+      return smtpFailure(error63);
     }
   }
   try {
@@ -111000,7 +111037,18 @@ function runForward(deps, args) {
 init_smtpMailer();
 function createSerialEmailHandler(deps) {
   return withErrorHandling(
-    async ({ recipients: recipients2, subject, body, account, transport: transport2, delayMs }) => {
+    async ({
+      recipients: recipients2,
+      subject,
+      body,
+      account,
+      transport: transport2,
+      delayMs,
+      automatic
+    }) => {
+      const sender = resolveNewSender({ account, transport: transport2, automatic });
+      if ("error" in sender) return errorResponse(sender.error);
+      account = sender.account;
       const useSmtp = shouldUseSmtp(transport2, account, deps.smtpConfigured());
       let results;
       if (useSmtp) {
@@ -112280,6 +112328,9 @@ function withSafetyAnnotations(name2, annotations) {
 // src/index.ts
 init_mailRecovery();
 init_auditLog();
+var AUTOMATIC_SEND_SCHEMA = external_exports.boolean().optional().describe(
+  "True only for a send no user asked for in this conversation (scheduled or unattended): with no account, it goes out from APPLE_MAIL_MCP_DEFAULT_ACCOUNT."
+);
 if (process.argv.includes(BODY_INDEX_BUILDER_ARG) && process.send) {
   runBuilderProcess(
     {
@@ -113268,6 +113319,7 @@ registerTool(
       transport: external_exports.enum(["applescript", "smtp"]).optional().describe(
         "Send transport. 'smtp' submits clean MIME directly via SMTP, avoiding the macOS 15+ Mail.app <blockquote> wrapping (issue #12); requires APPLE_MAIL_MCP_SMTP_* env config. 'applescript' sends through Mail.app. If omitted, configured SMTP is used unless account is a Mail.app account label (for example 'Work'), which selects AppleScript. Explicit SMTP uses the configured SMTP identity; it does not resolve Mail.app account labels. Without SMTP configuration, use AppleScript."
       ),
+      automatic: AUTOMATIC_SEND_SCHEMA,
       draftId: external_exports.string().optional().describe(
         "The draft this email was written in (its id from list-messages or search-messages in Drafts; an imap: id is preferred). Checked before sending: it must be a draft with the same subject, or nothing is sent. After a send that files a Sent copy, the draft is deleted; without that copy it is kept. Over SMTP it is also kept unless every recipient was accepted and none rejected."
       )
@@ -113302,7 +113354,8 @@ registerTool(
       replyTo,
       inReplyTo,
       references,
-      draftId
+      draftId,
+      automatic
     }) => {
       const attachInfo = attachments?.length ? ` with ${attachments.length} attachment(s)` : "";
       const attachmentCount = attachments?.length ?? 0;
@@ -113318,6 +113371,14 @@ registerTool(
           "Native-editor composition uses Mail.app and cannot be combined with SMTP."
         );
       }
+      const sender = resolveNewSender({
+        account,
+        transport: transport2,
+        automatic,
+        threaded: Boolean(inReplyTo || references?.length)
+      });
+      if ("error" in sender) return errorResponse(sender.error);
+      account = sender.account;
       const useSmtp = !composition && shouldUseSmtp(transport2, account);
       const threading = sendEmailThreading({ inReplyTo, references }, useSmtp);
       if (!threading.ok) return errorResponse(threading.error);
@@ -113430,7 +113491,8 @@ registerTool(
       transport: external_exports.enum(["applescript", "smtp"]).optional().describe(
         "Send transport for the whole batch. 'smtp' sends clean MIME without Mail.app quote wrapping and requires matching SMTP configuration; errors never fall back to AppleScript. SMTP accepts an allowed sender email address in account, not a Mail.app account label. 'applescript' explicitly uses Mail.app. If omitted, configured SMTP is used unless account is a Mail.app account label."
       ),
-      delayMs: external_exports.number().min(0).max(1e4).optional().describe("Delay between sends in ms (default: 500, max: 10000)")
+      delayMs: external_exports.number().min(0).max(1e4).optional().describe("Delay between sends in ms (default: 500, max: 10000)"),
+      automatic: AUTOMATIC_SEND_SCHEMA
     },
     outputSchema: {
       ok: external_exports.boolean().optional(),

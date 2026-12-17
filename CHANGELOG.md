@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.20.80-jap.4] - 2026-12-17 (JaumeAP fork)
+
+A reply or forward of a message written to another of the user's Mail accounts (mail forwarded in from that address) leaves from that address, through Mail.app, instead of from the configured SMTP identity; an explicit `transport: "smtp"` is refused for it. With `APPLE_MAIL_MCP_DEFAULT_ACCOUNT` set, `send-email` and `send-serial-email` refuse a new message that names no `account` so the caller asks the user, unless it is marked `automatic: true`, which sends from that account.
+
 ## [2.20.80-jap.3] - 2026-12-17 (JaumeAP fork)
 
 Follow-up to the configured Sent mailbox: it is matched against the server by its full path, never by leaf name; the Mail account is the one logged in as the sender on the IMAP host before any other login or alias; and on Gmail the `\Sent` mailbox is searched for Gmail's own copy even when Mail names another mailbox. Without a usable answer from Mail, the mailbox the server advertises as `\Sent` is used; a mailbox is no longer guessed by leaf name. When no Sent mailbox can be identified, or LIST fails, no copy is filed and the result says so.

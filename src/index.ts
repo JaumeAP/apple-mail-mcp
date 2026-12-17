@@ -53,6 +53,14 @@ import {
 } from "@/services/smtpMailer.js";
 import { runReply, runForward, type ComposeDeps } from "@/tools/compose.js";
 import { createSerialEmailHandler } from "@/tools/serialEmail.js";
+import { resolveNewSender } from "@/utils/senderAccount.js";
+
+const AUTOMATIC_SEND_SCHEMA = z
+  .boolean()
+  .optional()
+  .describe(
+    "True only for a send no user asked for in this conversation (scheduled or unattended): with no account, it goes out from APPLE_MAIL_MCP_DEFAULT_ACCOUNT."
+  );
 import {
   runThreadedDraft,
   threadingHeaders,
@@ -1723,6 +1731,7 @@ registerTool(
             "Explicit SMTP uses the configured SMTP identity; it does not resolve " +
             "Mail.app account labels. Without SMTP configuration, use AppleScript."
         ),
+      automatic: AUTOMATIC_SEND_SCHEMA,
       draftId: z
         .string()
         .optional()
@@ -1768,6 +1777,7 @@ registerTool(
       inReplyTo,
       references,
       draftId,
+      automatic,
     }) => {
       const attachInfo = attachments?.length ? ` with ${attachments.length} attachment(s)` : "";
 
@@ -1791,6 +1801,14 @@ registerTool(
           "Native-editor composition uses Mail.app and cannot be combined with SMTP."
         );
       }
+      const sender = resolveNewSender({
+        account,
+        transport,
+        automatic,
+        threaded: Boolean(inReplyTo || references?.length),
+      });
+      if ("error" in sender) return errorResponse(sender.error);
+      account = sender.account;
       const useSmtp = !composition && shouldUseSmtp(transport, account);
       // #267: never silently drop caller threading headers on a transport that
       // cannot emit them.
@@ -1959,6 +1977,7 @@ registerTool(
         .max(10000)
         .optional()
         .describe("Delay between sends in ms (default: 500, max: 10000)"),
+      automatic: AUTOMATIC_SEND_SCHEMA,
     },
     outputSchema: {
       ok: z.boolean().optional(),

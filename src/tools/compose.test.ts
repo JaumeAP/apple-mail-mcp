@@ -71,6 +71,54 @@ function expectNoApple(d: ReturnType<typeof fixture>) {
   expect(d.mail.forwardMessage).not.toHaveBeenCalled();
 }
 
+describe("answering from the address the message was written to", () => {
+  const forwardedIn = raw.replace(
+    "To: me@example.com, alias@example.com, teammate@example.com",
+    "To: teammate@example.com\r\nCc: Me@Cinema.test"
+  );
+  const setup = () => {
+    const d = fixture();
+    d.imapSource.mockResolvedValue({ raw: forwardedIn, subject: "s", accountUser: cfg.user });
+    d.mail.listAccountsChecked.mockReturnValue({
+      failed: false,
+      accounts: [
+        { name: "Personal", email: cfg.from, addresses: [cfg.from], enabled: true },
+        { name: "Cinema", email: "me@cinema.test", addresses: ["me@cinema.test"], enabled: true },
+      ],
+    });
+    d.mail.getRawSource.mockReturnValue(forwardedIn as never);
+    d.mail.getMessageContent.mockReturnValue({ plainText: "Original" } as never);
+    return d;
+  };
+
+  it("replies through Mail.app when the message was written to another own account", async () => {
+    const d = setup();
+    const result = await runReply(d, args);
+    expect(result.isError).not.toBe(true);
+    expect(d.smtpSend).not.toHaveBeenCalled();
+    expect(d.mail.replyToMessage).toHaveBeenCalledOnce();
+  });
+
+  it("refuses an explicit SMTP reply that would leave from the wrong address", async () => {
+    const d = setup();
+    const result = await runReply(d, { ...args, transport: "smtp" });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).toContain("me@cinema.test");
+    expect(d.smtpSend).not.toHaveBeenCalled();
+    expect(d.mail.replyToMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps SMTP when the message was also written to the SMTP identity", async () => {
+    const d = setup();
+    d.imapSource.mockResolvedValue({
+      raw: forwardedIn.replace("teammate@example.com", "me@example.com"),
+      subject: "s",
+      accountUser: cfg.user,
+    });
+    expect((await runReply(d, args)).structuredContent?.transport).toBe("smtp");
+  });
+});
+
 describe("reply and forward transport routing", () => {
   it("pins native numeric replies to the source mailbox and Message-ID", async () => {
     const d = fixture();

@@ -9,6 +9,7 @@ import {
   type sendSerialViaSmtp,
 } from "@/services/smtpMailer.js";
 import type { SerialEmailRecipient, SerialEmailResult } from "@/types.js";
+import { resolveNewSender } from "@/utils/senderAccount.js";
 import { errorResponse, successResponse, withErrorHandling } from "@/tools/respond.js";
 
 export interface SerialEmailDeps {
@@ -25,11 +26,23 @@ type SerialEmailArgs = {
   account?: string;
   transport?: "smtp" | "applescript";
   delayMs?: number;
+  automatic?: boolean;
 };
 
 export function createSerialEmailHandler(deps: SerialEmailDeps) {
   return withErrorHandling(
-    async ({ recipients, subject, body, account, transport, delayMs }: SerialEmailArgs) => {
+    async ({
+      recipients,
+      subject,
+      body,
+      account,
+      transport,
+      delayMs,
+      automatic,
+    }: SerialEmailArgs) => {
+      const sender = resolveNewSender({ account, transport, automatic });
+      if ("error" in sender) return errorResponse(sender.error);
+      account = sender.account;
       const useSmtp = shouldUseSmtp(transport, account, deps.smtpConfigured());
       // Selecting SMTP commits this batch to that transport. A credential/config
       // error must reach the tool's error response before any message is submitted;
