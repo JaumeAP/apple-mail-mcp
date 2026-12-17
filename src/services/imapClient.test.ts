@@ -1187,6 +1187,35 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     expect(r.mailbox).toBe("INBOX.Sent Messages");
   });
 
+  it.each<[string, () => Promise<{ path: string; name: string }[]>]>([
+    [
+      "LIST fails",
+      async () => {
+        throw new Error("LIST failed");
+      },
+    ],
+    [
+      "only a shared mailbox is named Sent",
+      async () => [{ path: "shared/colleague/Sent", name: "Sent" }],
+    ],
+  ])("appends nothing when %s", async (_case, list) => {
+    let appended = 0;
+    const client: ImapClientLike = {
+      ...makeClient([], {}),
+      list,
+      append: async (path: string) => {
+        appended++;
+        return { destination: path };
+      },
+    };
+    const r = await imapAppendSentCopy("rob@example.com", "raw", {
+      config: cfg,
+      connect: async () => client,
+    });
+    expect(r.success).toBe(false);
+    expect(appended).toBe(0);
+  });
+
   it("on Gmail also finds the copy Gmail filed in \\Sent when Mail names another mailbox", async () => {
     let selected = "";
     const client: ImapClientLike = {

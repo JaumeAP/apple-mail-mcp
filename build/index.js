@@ -69860,15 +69860,15 @@ async function imapAppendSentCopy(smtpUser, raw, deps = {}, opts = {}) {
   try {
     return await withClient({ ...deps, account: deps.account ?? smtpUser }, async (client, cfg) => {
       const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
-      const boxes = await client.list().catch(() => []);
-      const special = boxes.find(
-        (b) => b.specialUse?.toLowerCase() === "\\sent" && b.specialUseSource !== "name"
-      )?.path;
-      const path3 = configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ?? special ?? await resolveMailboxPath(client, "sent", "list");
+      const boxes = (await client.list()).filter((b) => !b.flags?.has("\\Noselect"));
+      const flagged = boxes.filter((b) => b.specialUse?.toLowerCase() === "\\sent");
+      const own2 = boxes.filter((b) => /^(inbox.)?[^/.]+$/i.test(b.path));
+      const path3 = configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ?? flagged.find((b) => b.specialUseSource !== "name")?.path ?? configuredSentPath(boxes, "Sent") ?? own2.find((b) => flagged.includes(b))?.path;
+      if (!path3) throw new Error("no Sent mailbox could be identified on the server");
       if (messageId) {
         const budget = gmail ? opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS : 0;
         const interval = Math.max(1, opts.gmailPollIntervalMs ?? SENT_COPY_GMAIL_POLL_INTERVAL_MS);
-        for (const [i, box] of [.../* @__PURE__ */ new Set([special ?? path3, path3])].entries()) {
+        for (const [i, box] of [.../* @__PURE__ */ new Set([flagged[0]?.path ?? path3, path3])].entries()) {
           if (await sentCopyPresent(client, box, messageId, i ? 0 : budget, interval, sleep2, now)) {
             return { attempted: true, success: true, mailbox: box, alreadyFiled: true };
           }

@@ -2804,20 +2804,23 @@ export async function imapAppendSentCopy(
       // The account's own setting in Mail decides; a server may hold both
       // "Sent" and "Sent Messages". Without an answer, the mailbox the server
       // flags \Sent comes before any match by name, which may be a shared one.
-      const boxes = await client.list().catch(() => []);
-      const special = boxes.find(
-        (b) => b.specialUse?.toLowerCase() === "\\sent" && b.specialUseSource !== "name"
-      )?.path;
+      // A failed LIST throws: no copy is better than one filed on a guess, since
+      // the copy carries the Bcc header.
+      const boxes = (await client.list()).filter((b) => !b.flags?.has("\\Noselect"));
+      const flagged = boxes.filter((b) => b.specialUse?.toLowerCase() === "\\sent");
+      const own = boxes.filter((b) => /^(inbox.)?[^/.]+$/i.test(b.path));
       const path =
         configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ??
-        special ??
-        (await resolveMailboxPath(client, "sent", "list"));
+        flagged.find((b) => b.specialUseSource !== "name")?.path ??
+        configuredSentPath(boxes, "Sent") ??
+        own.find((b) => flagged.includes(b))?.path;
+      if (!path) throw new Error("no Sent mailbox could be identified on the server");
       if (messageId) {
         const budget = gmail ? (opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS) : 0;
         const interval = Math.max(1, opts.gmailPollIntervalMs ?? SENT_COPY_GMAIL_POLL_INTERVAL_MS);
         // A server that files its own copy does it in \Sent, which may not be `path`.
         // Only the first one is polled: \Sent is where a late server copy lands.
-        for (const [i, box] of [...new Set([special ?? path, path])].entries()) {
+        for (const [i, box] of [...new Set([flagged[0]?.path ?? path, path])].entries()) {
           if (await sentCopyPresent(client, box, messageId, i ? 0 : budget, interval, sleep, now)) {
             return { attempted: true, success: true, mailbox: box, alreadyFiled: true };
           }
