@@ -66971,6 +66971,65 @@ var init_docsUrls = __esm({
   }
 });
 
+// src/utils/senderAccount.ts
+function extractAddress(sender) {
+  const angle = /<([^<>]*)>\s*$/.exec(sender);
+  return (angle ? angle[1] : sender).trim();
+}
+function describe3(accounts) {
+  const usable = accounts.filter((a) => a.enabled && a.addresses.length > 0);
+  if (usable.length === 0) return "No enabled Mail account with an address was found.";
+  return `Available: ${usable.map((a) => `${a.name} <${a.addresses.join(", ")}>`).join("; ")}`;
+}
+function pickSenderAddress(input2, accounts) {
+  const wanted = extractAddress(input2);
+  const enabled = accounts.filter((a) => a.enabled);
+  const address = enabled.flatMap((a) => a.addresses).find((addr) => same(addr, wanted));
+  if (address) return { address };
+  const byName = enabled.filter((a) => same(a.name, input2));
+  if (byName.length > 1) {
+    return {
+      error: `Account name "${input2}" matches ${byName.length} accounts; pass the exact sender address instead. ${describe3(accounts)}`
+    };
+  }
+  if (byName.length === 1) {
+    const { addresses: addresses2 } = byName[0];
+    if (addresses2.length === 1) return { address: addresses2[0] };
+    return {
+      error: `Account "${input2}" has ${addresses2.length === 0 ? "no address" : `${addresses2.length} addresses`}; pass the exact sender address instead. ${describe3(accounts)}`
+    };
+  }
+  return {
+    error: `No enabled Mail account or address matches "${input2}", so nothing was sent or saved. ${describe3(accounts)}`
+  };
+}
+function resolveNewSender(options, env = process.env) {
+  const { account, transport: transport2, threaded, automatic } = options;
+  const fallback = env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim();
+  if (account || threaded || !fallback) return { account };
+  if (!automatic)
+    return {
+      error: `Nothing was sent. Ask the user which account this new message goes out from (list-accounts names them), then call again with that \`account\`. Only for a send no user asked for in this conversation (a scheduled or unattended task), pass automatic: true to send from "${fallback}".`
+    };
+  return { account: transport2 === "smtp" ? void 0 : fallback };
+}
+function senderGuardScript(safeAddress) {
+  const check2 = safeAddress ? `
+        if not (actualSender is "${safeAddress}" or actualSender ends with "<${safeAddress}>") then
+          delete newMessage
+          return "error:Mail.app would send as " & actualSender & " instead of ${safeAddress}, so nothing was sent or saved."
+        end if` : "";
+  return `
+        set actualSender to sender of newMessage as text${check2}`;
+}
+var same;
+var init_senderAccount = __esm({
+  "src/utils/senderAccount.ts"() {
+    "use strict";
+    same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  }
+});
+
 // src/services/smtpMailer.ts
 import { execFileSync as execFileSync2 } from "child_process";
 function smtpDeliveryFields(result) {
@@ -67205,8 +67264,13 @@ function buildMailOptions(opts, from, attachments) {
     inReplyTo: opts.inReplyTo?.trim() || void 0,
     references: opts.references?.length ? opts.references : void 0,
     // Reply-To header (2.18.0, issue #220): nodemailer already supports this.
-    replyTo: opts.replyTo?.trim() || void 0
+    // Mail sent as the default account carries it as Reply-To too.
+    replyTo: opts.replyTo?.trim() || (isDefaultAccount(from) ? from : void 0)
   };
+}
+function isDefaultAccount(from) {
+  const account = process.env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim().toLowerCase();
+  return !!account && extractAddress(from).toLowerCase() === account;
 }
 function composeRawMime(opts, from) {
   return buildRawMime({
@@ -67398,6 +67462,7 @@ var init_smtpMailer = __esm({
     init_attachmentLimits();
     init_attachmentReadPolicy();
     init_docsUrls();
+    init_senderAccount();
     TLS_CERT_FAILURE_CODES = /* @__PURE__ */ new Set([
       "CERT_HAS_EXPIRED",
       "CERT_NOT_YET_VALID",
@@ -101715,59 +101780,7 @@ function validateAccountSettingsChanges(changes) {
 
 // src/services/appleMailManager.ts
 init_attachmentLimits();
-
-// src/utils/senderAccount.ts
-function extractAddress(sender) {
-  const angle = /<([^<>]*)>\s*$/.exec(sender);
-  return (angle ? angle[1] : sender).trim();
-}
-var same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-function describe3(accounts) {
-  const usable = accounts.filter((a) => a.enabled && a.addresses.length > 0);
-  if (usable.length === 0) return "No enabled Mail account with an address was found.";
-  return `Available: ${usable.map((a) => `${a.name} <${a.addresses.join(", ")}>`).join("; ")}`;
-}
-function pickSenderAddress(input2, accounts) {
-  const wanted = extractAddress(input2);
-  const enabled = accounts.filter((a) => a.enabled);
-  const address = enabled.flatMap((a) => a.addresses).find((addr) => same(addr, wanted));
-  if (address) return { address };
-  const byName = enabled.filter((a) => same(a.name, input2));
-  if (byName.length > 1) {
-    return {
-      error: `Account name "${input2}" matches ${byName.length} accounts; pass the exact sender address instead. ${describe3(accounts)}`
-    };
-  }
-  if (byName.length === 1) {
-    const { addresses: addresses2 } = byName[0];
-    if (addresses2.length === 1) return { address: addresses2[0] };
-    return {
-      error: `Account "${input2}" has ${addresses2.length === 0 ? "no address" : `${addresses2.length} addresses`}; pass the exact sender address instead. ${describe3(accounts)}`
-    };
-  }
-  return {
-    error: `No enabled Mail account or address matches "${input2}", so nothing was sent or saved. ${describe3(accounts)}`
-  };
-}
-function resolveNewSender(options, env = process.env) {
-  const { account, transport: transport2, threaded, automatic } = options;
-  const fallback = env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim();
-  if (account || threaded || !fallback) return { account };
-  if (!automatic)
-    return {
-      error: `Nothing was sent. Ask the user which account this new message goes out from (list-accounts names them), then call again with that \`account\`. Only for a send no user asked for in this conversation (a scheduled or unattended task), pass automatic: true to send from "${fallback}".`
-    };
-  return { account: transport2 === "smtp" ? void 0 : fallback };
-}
-function senderGuardScript(safeAddress) {
-  const check2 = safeAddress ? `
-        if not (actualSender is "${safeAddress}" or actualSender ends with "<${safeAddress}>") then
-          delete newMessage
-          return "error:Mail.app would send as " & actualSender & " instead of ${safeAddress}, so nothing was sent or saved."
-        end if` : "";
-  return `
-        set actualSender to sender of newMessage as text${check2}`;
-}
+init_senderAccount();
 
 // src/services/nativeMailComposer.ts
 import { spawnSync as spawnSync4 } from "node:child_process";
@@ -110774,6 +110787,12 @@ function requireScopedSmtpIdentity(deps, scope, cfg) {
     throw new Error("The source Mail account does not match the configured SMTP identity.");
   }
 }
+function smtpSenderFor(original, cfg) {
+  const recipients2 = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
+  if ([cfg.user, cfg.from].some((a) => recipients2.includes(a.trim().toLowerCase())))
+    return cfg.from;
+  return cfg.allowedFrom?.find((a) => recipients2.includes(a.trim().toLowerCase())) ?? cfg.from;
+}
 function otherOwnRecipient(deps, original, cfg) {
   const recipients2 = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
   const identities = [cfg.user, cfg.from, ...cfg.allowedFrom ?? []].map(
@@ -110889,13 +110908,13 @@ async function runCompose(deps, args) {
         body: args.body,
         replyAll: args.replyAll,
         self: [cfg.from, cfg.user, ...cfg.allowedFrom ?? []],
-        from: cfg.from
+        from: smtpSenderFor(original, cfg)
       }) : buildForwardOptions({
         original,
         originalPlainText: plainText ?? "",
         to: args.to,
         body: args.body,
-        from: cfg.from
+        from: smtpSenderFor(original, cfg)
       });
       if (attachmentCount) opts.attachments = attachments;
       const result = await Promise.resolve().then(() => deps.smtpSend(opts, cfg)).catch(unknownSmtpResult);
@@ -111035,6 +111054,7 @@ function runForward(deps, args) {
 
 // src/tools/serialEmail.ts
 init_smtpMailer();
+init_senderAccount();
 function createSerialEmailHandler(deps) {
   return withErrorHandling(
     async ({
@@ -111119,6 +111139,9 @@ ${details}`,
     "Error sending serial emails"
   );
 }
+
+// src/index.ts
+init_senderAccount();
 
 // src/tools/threading.ts
 function threadingHeaders(args) {

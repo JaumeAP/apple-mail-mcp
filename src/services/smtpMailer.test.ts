@@ -646,6 +646,21 @@ describe("sendViaSmtp Reply-To (2.18.0, issue #220)", () => {
   });
 });
 
+describe("Reply-To of the default account", () => {
+  it("is the default account itself when the message goes out as it, and unset otherwise", async () => {
+    vi.stubEnv("APPLE_MAIL_MCP_DEFAULT_ACCOUNT", "me@cinema.test");
+    const opts = { to: ["a@b.c"], subject: "s", body: "b" };
+    try {
+      const own = (await composeRawMime(opts, "me@cinema.test")).toString();
+      expect(own).toMatch(/^Reply-To: me@cinema\.test\r?$/m);
+      const other = (await composeRawMime(opts, "me@other.test")).toString();
+      expect(other).not.toMatch(/^Reply-To:/m);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe("sendViaSmtp Sent-folder copy (2.18.0, issue #220)", () => {
   it("keeps Bcc in the sender archive but excludes it from the delivered MIME", async () => {
     let wire = "";

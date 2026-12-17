@@ -63,7 +63,7 @@ export function pickSenderAddress(input: string, accounts: Account[]): SenderRes
 
 /**
  * The `account` to send a new message from. Without
- * `APPLE_MAIL_MCP_DEFAULT_ACCOUNT` (a Mail account name) nothing changes. With
+ * `APPLE_MAIL_MCP_DEFAULT_ACCOUNT` (a sender address) nothing changes. With
  * it, an unthreaded send that names no account goes out from that account when
  * it is `automatic`, and is refused otherwise so the caller asks the user.
  */

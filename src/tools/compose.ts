@@ -216,6 +216,14 @@ function requireScopedSmtpIdentity(deps: ComposeDeps, scope: SourceScope, cfg: S
   }
 }
 
+/** The allowed SMTP sender `original` was written to, when it was not written to the primary one. */
+function smtpSenderFor(original: OriginalHeaders, cfg: SmtpConfig): string {
+  const recipients = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
+  if ([cfg.user, cfg.from].some((a) => recipients.includes(a.trim().toLowerCase())))
+    return cfg.from;
+  return cfg.allowedFrom?.find((a) => recipients.includes(a.trim().toLowerCase())) ?? cfg.from;
+}
+
 /**
  * The address of another enabled Mail account that `original` was written to,
  * when none of its to/cc recipients is an SMTP identity.
@@ -373,14 +381,14 @@ async function runCompose(deps: ComposeDeps, args: ComposeArgs): Promise<ToolRes
               body: args.body,
               replyAll: args.replyAll,
               self: [cfg.from, cfg.user, ...(cfg.allowedFrom ?? [])],
-              from: cfg.from,
+              from: smtpSenderFor(original, cfg),
             })
           : buildForwardOptions({
               original,
               originalPlainText: plainText ?? "",
               to: args.to,
               body: args.body,
-              from: cfg.from,
+              from: smtpSenderFor(original, cfg),
             });
       // Same attachment path as send-email: sendViaSmtp's builder, so the wire
       // message and the Sent-folder copy both carry the files (#267).

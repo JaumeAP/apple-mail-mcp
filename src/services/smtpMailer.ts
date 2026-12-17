@@ -30,6 +30,7 @@ import type { AttachmentInput } from "@/types.js";
 import { decodeInlineAttachment } from "@/utils/attachmentLimits.js";
 import { resolveAttachmentReadPath } from "@/utils/attachmentReadPolicy.js";
 import { SETUP_HINT } from "@/utils/docsUrls.js";
+import { extractAddress } from "@/utils/senderAccount.js";
 
 /** Options for an SMTP send, mirroring the AppleScript send-email surface. */
 export interface SmtpSendOptions {
@@ -572,8 +573,14 @@ function buildMailOptions(
     inReplyTo: opts.inReplyTo?.trim() || undefined,
     references: opts.references?.length ? opts.references : undefined,
     // Reply-To header (2.18.0, issue #220): nodemailer already supports this.
-    replyTo: opts.replyTo?.trim() || undefined,
+    // Mail sent as the default account carries it as Reply-To too.
+    replyTo: opts.replyTo?.trim() || (isDefaultAccount(from) ? from : undefined),
   };
+}
+
+function isDefaultAccount(from: string): boolean {
+  const account = process.env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim().toLowerCase();
+  return !!account && extractAddress(from).toLowerCase() === account;
 }
 
 /**

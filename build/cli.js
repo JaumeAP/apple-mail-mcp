@@ -13887,6 +13887,17 @@ var init_docsUrls = __esm({
   }
 });
 
+// src/utils/senderAccount.ts
+function extractAddress(sender) {
+  const angle = /<([^<>]*)>\s*$/.exec(sender);
+  return (angle ? angle[1] : sender).trim();
+}
+var init_senderAccount = __esm({
+  "src/utils/senderAccount.ts"() {
+    "use strict";
+  }
+});
+
 // src/utils/callStop.ts
 function describeStop(signal) {
   const reason = signal?.reason;
@@ -63681,8 +63692,13 @@ function buildMailOptions(opts, from, attachments) {
     inReplyTo: opts.inReplyTo?.trim() || void 0,
     references: opts.references?.length ? opts.references : void 0,
     // Reply-To header (2.18.0, issue #220): nodemailer already supports this.
-    replyTo: opts.replyTo?.trim() || void 0
+    // Mail sent as the default account carries it as Reply-To too.
+    replyTo: opts.replyTo?.trim() || (isDefaultAccount(from) ? from : void 0)
   };
+}
+function isDefaultAccount(from) {
+  const account = process.env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim().toLowerCase();
+  return !!account && extractAddress(from).toLowerCase() === account;
 }
 function resolveSmtpFrom(from, config) {
   const requestedFrom = from?.trim();
@@ -63782,6 +63798,7 @@ var init_smtpMailer = __esm({
     init_attachmentLimits();
     init_attachmentReadPolicy();
     init_docsUrls();
+    init_senderAccount();
     TLS_CERT_FAILURE_CODES = /* @__PURE__ */ new Set([
       "CERT_HAS_EXPIRED",
       "CERT_NOT_YET_VALID",

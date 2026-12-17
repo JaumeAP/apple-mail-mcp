@@ -108,6 +108,13 @@ describe("answering from the address the message was written to", () => {
     expect(d.mail.replyToMessage).not.toHaveBeenCalled();
   });
 
+  it("replies over SMTP as that address when it is an allowed SMTP sender", async () => {
+    const d = setup();
+    d.smtpConfig.mockReturnValue({ ...cfg, allowedFrom: ["me@cinema.test"] });
+    expect((await runReply(d, args)).structuredContent?.transport).toBe("smtp");
+    expect(d.smtpSend.mock.calls[0][0].from).toBe("me@cinema.test");
+  });
+
   it("keeps SMTP when the message was also written to the SMTP identity", async () => {
     const d = setup();
     d.imapSource.mockResolvedValue({
