@@ -11,6 +11,7 @@ import {
   imapDeleteMailbox,
   imapRenameMailbox,
   imapAppendSentCopy,
+  mailAccountSentMailbox,
   extractRawMessageId,
   isGmailHost,
   encodeImapId,
@@ -1111,7 +1112,7 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     const client: ImapClientLike = {
       ...makeClient([], {}),
       list: async () => [
-        { path: "Sent", name: "Sent", specialUse: "\\Sent" },
+        { path: "Sent", name: "Sent", specialUse: "\\Sent", specialUseSource: "name" },
         { path: "Sent Messages", name: "Sent Messages" },
         { path: "INBOX/Elements enviats", name: "Elements enviats" },
         { path: "INBOX.Sent", name: "Sent", delimiter: "." },
@@ -1134,6 +1135,49 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     );
     expect(r).toEqual({ attempted: true, success: true, mailbox: expected });
     expect(asked).toEqual(["rob@example.com"]);
+  });
+
+  it.each<[string, string[], string]>([
+    ["only one", ["Sent Messages"], "Sent Messages"],
+    ["several", ["Sent Messages", "INBOX.Outgoing"], "INBOX.Outgoing"],
+  ])(
+    "when the server flags %s own mailbox \\Sent, files in %s",
+    async (_, flaggedPaths, expected) => {
+      const accountSentMailbox = vi.fn(() => "Outgoing");
+      const client: ImapClientLike = {
+        ...makeClient([], {}),
+        list: async () =>
+          [
+            { path: "Sent Messages", name: "Sent Messages" },
+            { path: "INBOX.Outgoing", name: "Outgoing", delimiter: "." },
+          ].map((b) => (flaggedPaths.includes(b.path) ? { ...b, flags: new Set(["\\Sent"]) } : b)),
+        append: async (path: string) => ({ destination: path }),
+      };
+      const r = await imapAppendSentCopy(
+        "rob@example.com",
+        "raw",
+        { config: cfg, connect: async () => client },
+        { accountSentMailbox }
+      );
+      expect(r.mailbox).toBe(expected);
+      expect(accountSentMailbox).toHaveBeenCalledTimes(flaggedPaths.length === 1 ? 0 : 1);
+    }
+  );
+
+  it("asks Mail for the Sent mailbox once per address and host, and after a failure only a minute later", async () => {
+    vi.useFakeTimers();
+    const run = vi.fn(async () => "Sent Messages\n");
+    expect(await mailAccountSentMailbox("once@example.com", "h", run)).toBe("Sent Messages");
+    expect(await mailAccountSentMailbox("once@example.com", "h", run)).toBe("Sent Messages");
+    expect(run).toHaveBeenCalledTimes(1);
+    const failing = vi.fn(async () => Promise.reject(new Error("timed out")));
+    expect(await mailAccountSentMailbox("slow@example.com", "h", failing)).toBeUndefined();
+    expect(await mailAccountSentMailbox("slow@example.com", "h", failing)).toBeUndefined();
+    expect(failing).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await mailAccountSentMailbox("slow@example.com", "h", failing);
+    expect(failing).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 
   it("does not append when the server already filed its copy in the \\Sent mailbox", async () => {

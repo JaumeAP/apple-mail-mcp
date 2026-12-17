@@ -42,7 +42,7 @@ import { ImapFlow } from "imapflow";
 import addressparser from "nodemailer/lib/addressparser/index.js";
 import { readKeychainPassword } from "@/services/smtpMailer.js";
 import { SETUP_HINT } from "@/utils/docsUrls.js";
-import { executeAppleScript } from "@/utils/applescript.js";
+import { execFile } from "node:child_process";
 import { MAIL_RUNNING_GUARD } from "@/utils/mailRecovery.js";
 import { sameAttachmentName } from "@/utils/attachmentName.js";
 import { mailboxNameKey, nfc } from "@/utils/mailboxName.js";
@@ -2750,7 +2750,10 @@ export interface SentCopyOptions {
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   /** Name of the Sent mailbox configured for an address; default asks Mail.app. */
-  accountSentMailbox?: (address: string, host: string) => string | undefined;
+  accountSentMailbox?: (
+    address: string,
+    host: string
+  ) => string | undefined | Promise<string | undefined>;
 }
 
 /** Gmail's SMTP auto-files every submitted message into [Gmail]/Sent Mail. */
@@ -2803,9 +2806,10 @@ export async function imapAppendSentCopy(
   try {
     return await withClient({ ...deps, account: deps.account ?? smtpUser }, async (client, cfg) => {
       const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
-      // The account's own setting in Mail decides; a server may hold both
-      // "Sent" and "Sent Messages". Without an answer, the mailbox the server
-      // flags \Sent comes before any match by name, which may be a shared one.
+      // One own mailbox the server flags \Sent decides. Otherwise (a server may
+      // hold both "Sent" and "Sent Messages") the account's own setting in Mail
+      // breaks the tie, and without an answer a flagged mailbox comes before any
+      // match by name, which may be a shared one.
       // A failed LIST throws: no copy is better than one filed on a guess, since
       // the copy carries the Bcc header.
       const boxes = (await client.list()).filter((b) => !b.flags?.has("\\Noselect"));
@@ -2821,9 +2825,12 @@ export async function imapAppendSentCopy(
         (b) => b.flags?.has("\\Sent") || (flagged.includes(b) && b.specialUseSource !== "name")
       );
       const foreign = advertised.length === 1 ? advertised[0].path : undefined;
+      const ownAdvertised = advertised.filter((b) => own.includes(b));
       const path =
-        configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ??
-        advertised.find((b) => own.includes(b))?.path ??
+        (ownAdvertised.length === 1
+          ? ownAdvertised[0].path
+          : configuredSentPath(boxes, await accountSentMailbox(smtpUser, cfg.host))) ??
+        ownAdvertised[0]?.path ??
         // Gmail as the IMAP side only: a Gmail SMTP relay says nothing about these mailboxes.
         (isGmailHost(cfg.host) || /^\[(Gmail|Google Mail)\]\//.test(foreign ?? "")
           ? foreign
@@ -2859,11 +2866,52 @@ export async function imapAppendSentCopy(
  * that owns `address`, preferring the account logged in as it on `host` (an
  * Apple ID account can share the login), then any login, then an alias.
  * Undefined when Mail is not running, has no such account or cannot be asked.
+ * Asked without blocking the event loop and without a retry: a slow Mail must
+ * not hold up the server. An answer is kept for the life of the process, no
+ * answer for a minute, so a Mail that was closed or slow is asked again.
  */
-function mailAccountSentMailbox(address: string, host: string): string | undefined {
-  if (/["\\\r\n]/.test(address + host)) return undefined;
-  const res = executeAppleScript(
-    `${MAIL_RUNNING_GUARD}
+export function mailAccountSentMailbox(
+  address: string,
+  host: string,
+  run: (script: string) => Promise<string> = runSentLookup
+): Promise<string | undefined> {
+  if (/["\\\r\n]/.test(address + host)) return Promise.resolve(undefined);
+  const key = `${address}\n${host}`;
+  let answer = sentLookups.get(key);
+  if (!answer) {
+    answer = run(sentLookupScript(address, host)).then(
+      (out) => out.trim() || undefined,
+      () => undefined
+    );
+    sentLookups.set(key, answer);
+    void answer.then((path) => {
+      if (!path) setTimeout(() => sentLookups.delete(key), SENT_LOOKUP_MISS_MS).unref();
+    });
+  }
+  return answer;
+}
+
+const sentLookups = new Map<string, Promise<string | undefined>>();
+const SENT_LOOKUP_MISS_MS = 60_000;
+
+const runSentLookup = (script: string): Promise<string> =>
+  new Promise((resolve, reject) => {
+    execFile(
+      "osascript",
+      ["-e", script],
+      { timeout: 2000, killSignal: "SIGKILL", encoding: "utf8" },
+      (error, stdout) => (error ? reject(error) : resolve(stdout))
+    );
+  });
+
+function sentLookupScript(address: string, host: string): string {
+  // `with timeout`, shorter than the kill: killing osascript alone leaves its
+  // events queued in Mail (#11). Each `try` lets the timeout (-1712) through.
+  const endTry = `on error _msg number _n
+if _n is -1712 then error _msg number _n
+end try`;
+  return `${MAIL_RUNNING_GUARD}
+  with timeout of 1 seconds
   tell application "Mail"
     repeat with _pass from 1 to 3
       repeat with _mb in mailboxes of sent mailbox
@@ -2880,31 +2928,29 @@ function mailAccountSentMailbox(address: string, host: string): string | undefin
             set _box to missing value
             try
               set _box to container of _mb
-            end try
+            ${endTry}
             repeat while _box is not missing value
               set _class to missing value
               try
                 set _class to class of _box
-              end try
+              ${endTry}
               if _class is not mailbox and _class is not container then exit repeat
               set _path to (name of _box) & "/" & _path
               set _next to missing value
               try
                 set _next to container of _box
-              end try
+              ${endTry}
               set _box to _next
             end repeat
             return _path
           end if
-        end try
+        ${endTry}
       end repeat
     end repeat
   end tell
+  end timeout
 end if
-return ""`,
-    { timeoutMs: 8000, maxRetries: 1 }
-  );
-  return (res.success && res.output.trim()) || undefined;
+return ""`;
 }
 
 /**
