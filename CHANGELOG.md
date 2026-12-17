@@ -2,7 +2,7 @@
 
 ## [2.20.80-jap.3] - 2026-12-17 (JaumeAP fork)
 
-Follow-up to the configured Sent mailbox: it is matched against the server by its full path, never by leaf name; the Mail account is the one logged in as the sender on the IMAP host before any other login or alias; and on Gmail the `\Sent` mailbox is searched for Gmail's own copy even when Mail names another mailbox.
+Follow-up to the configured Sent mailbox: it is matched against the server by its full path, never by leaf name; the Mail account is the one logged in as the sender on the IMAP host before any other login or alias; and on Gmail the `\Sent` mailbox is searched for Gmail's own copy even when Mail names another mailbox. Without a usable answer from Mail, the mailbox the server advertises as `\Sent` is used; a mailbox is no longer guessed by leaf name. When no Sent mailbox can be identified, or LIST fails, no copy is filed and the result says so.
 
 ## [2.20.80-jap.2] - 2026-12-17 (JaumeAP fork)
 

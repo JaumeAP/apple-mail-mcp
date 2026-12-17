@@ -69862,8 +69862,12 @@ async function imapAppendSentCopy(smtpUser, raw, deps = {}, opts = {}) {
       const gmail = isGmailHost(cfg.host) || isGmailHost(opts.smtpHost);
       const boxes = (await client.list()).filter((b) => !b.flags?.has("\\Noselect"));
       const flagged = boxes.filter((b) => b.specialUse?.toLowerCase() === "\\sent");
-      const own2 = boxes.filter((b) => /^(inbox.)?[^/.]+$/i.test(b.path));
-      const path3 = configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ?? flagged.find((b) => b.specialUseSource !== "name")?.path ?? configuredSentPath(boxes, "Sent") ?? own2.find((b) => flagged.includes(b))?.path;
+      const own2 = boxes.filter((b) => {
+        const parts = b.path.split(b.delimiter || "/");
+        return parts.length === 1 || parts.length === 2 && /^inbox$/i.test(parts[0]);
+      });
+      const advertised = boxes.filter((b) => b.flags?.has("\\Sent"));
+      const path3 = configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ?? (advertised.length > 1 ? advertised.find((b) => own2.includes(b)) : flagged.find((b) => b.specialUseSource !== "name"))?.path ?? configuredSentPath(boxes, "Sent") ?? configuredSentPath(boxes, "Sent Items") ?? configuredSentPath(boxes, "Sent Messages") ?? own2.find((b) => flagged.includes(b))?.path;
       if (!path3) throw new Error("no Sent mailbox could be identified on the server");
       if (messageId) {
         const budget = gmail ? opts.gmailPollMs ?? SENT_COPY_GMAIL_POLL_MS : 0;

@@ -1187,6 +1187,23 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     expect(r.mailbox).toBe("INBOX.Sent Messages");
   });
 
+  it("with \\Sent advertised on a colleague's mailbox too, files in the own one", async () => {
+    const flags = new Set(["\\Sent"]);
+    const client: ImapClientLike = {
+      ...makeClient([], {}),
+      list: async () => [
+        { path: "Other Users/bob/Sent", name: "Sent", specialUse: "\\Sent", flags },
+        { path: "Sent", name: "Sent", flags },
+      ],
+      append: async (path: string) => ({ destination: path }),
+    };
+    const r = await imapAppendSentCopy("rob@example.com", "raw", {
+      config: cfg,
+      connect: async () => client,
+    });
+    expect(r.mailbox).toBe("Sent");
+  });
+
   it.each<[string, () => Promise<{ path: string; name: string }[]>]>([
     [
       "LIST fails",
@@ -1196,7 +1213,14 @@ describe("imapAppendSentCopy (#220 SMTP Sent-folder copy)", () => {
     ],
     [
       "only a shared mailbox is named Sent",
-      async () => [{ path: "shared/colleague/Sent", name: "Sent" }],
+      async () => [
+        {
+          path: "shared/colleague/Sent",
+          name: "Sent",
+          specialUse: "\\Sent",
+          specialUseSource: "name",
+        },
+      ],
     ],
   ])("appends nothing when %s", async (_case, list) => {
     let appended = 0;

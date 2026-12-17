@@ -191,6 +191,8 @@ interface ImapMailboxListing {
   specialUse?: string;
   /** imapflow: "name" when `specialUse` was guessed from the name, not advertised. */
   specialUseSource?: string;
+  /** Hierarchy delimiter, as LIST reports it. */
+  delimiter?: string;
   /** Includes "\\Noselect" for hierarchy containers that cannot be opened. */
   flags?: Set<string>;
 }
@@ -2808,11 +2810,22 @@ export async function imapAppendSentCopy(
       // the copy carries the Bcc header.
       const boxes = (await client.list()).filter((b) => !b.flags?.has("\\Noselect"));
       const flagged = boxes.filter((b) => b.specialUse?.toLowerCase() === "\\sent");
-      const own = boxes.filter((b) => /^(inbox.)?[^/.]+$/i.test(b.path));
+      const own = boxes.filter((b) => {
+        const parts = b.path.split(b.delimiter || "/");
+        return parts.length === 1 || (parts.length === 2 && /^inbox$/i.test(parts[0]));
+      });
+      // Several mailboxes may advertise \Sent (a colleague's too), and imapflow
+      // sets `specialUse` on only one of them: then only an own one will do.
+      const advertised = boxes.filter((b) => b.flags?.has("\\Sent"));
       const path =
         configuredSentPath(boxes, accountSentMailbox(smtpUser, cfg.host)) ??
-        flagged.find((b) => b.specialUseSource !== "name")?.path ??
+        (advertised.length > 1
+          ? advertised.find((b) => own.includes(b))
+          : flagged.find((b) => b.specialUseSource !== "name")
+        )?.path ??
         configuredSentPath(boxes, "Sent") ??
+        configuredSentPath(boxes, "Sent Items") ??
+        configuredSentPath(boxes, "Sent Messages") ??
         own.find((b) => flagged.includes(b))?.path;
       if (!path) throw new Error("no Sent mailbox could be identified on the server");
       if (messageId) {
