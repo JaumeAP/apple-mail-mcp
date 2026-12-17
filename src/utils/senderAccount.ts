@@ -71,7 +71,7 @@ export function resolveNewSender(
   options: { account?: string; transport?: string; threaded?: boolean; automatic?: boolean },
   env: NodeJS.ProcessEnv = process.env
 ): { account?: string } | { error: string } {
-  const { account, transport, threaded, automatic } = options;
+  const { account, threaded, automatic } = options;
   const fallback = env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim();
   if (account || threaded || !fallback) return { account };
   if (!automatic)
@@ -81,7 +81,7 @@ export function resolveNewSender(
         "then call again with that `account`. Only for a send no user asked for in this conversation " +
         `(a scheduled or unattended task), pass automatic: true to send from "${fallback}".`,
     };
-  return { account: transport === "smtp" ? undefined : fallback };
+  return { account: fallback };
 }
 
 /**

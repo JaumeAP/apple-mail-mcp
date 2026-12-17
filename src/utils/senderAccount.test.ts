@@ -15,6 +15,9 @@ describe("resolveNewSender", () => {
   });
   it("sends an automatic message from the default account", () => {
     expect(resolveNewSender({ automatic: true }, env)).toEqual({ account: "Cinema" });
+    expect(resolveNewSender({ automatic: true, transport: "smtp" }, env)).toEqual({
+      account: "Cinema",
+    });
   });
   it("keeps a named account, a threaded message and an unconfigured server as they were", () => {
     expect(resolveNewSender({ account: "Work" }, env)).toEqual({ account: "Work" });

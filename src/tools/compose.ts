@@ -20,6 +20,7 @@ import {
 } from "@/services/replyForward.js";
 import { extractTextBody } from "@/utils/mimeParse.js";
 import { preflightAttachments } from "@/utils/attachmentMaterialize.js";
+import { extractAddress } from "@/utils/senderAccount.js";
 import type { AttachmentInput } from "@/types.js";
 import { successResponse, errorResponse, type ToolResponse } from "@/tools/respond.js";
 
@@ -219,7 +220,7 @@ function requireScopedSmtpIdentity(deps: ComposeDeps, scope: SourceScope, cfg: S
 /** The allowed SMTP sender `original` was written to, when it was not written to the primary one. */
 function smtpSenderFor(original: OriginalHeaders, cfg: SmtpConfig): string {
   const recipients = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
-  if ([cfg.user, cfg.from].some((a) => recipients.includes(a.trim().toLowerCase())))
+  if ([cfg.user, cfg.from].some((a) => recipients.includes(extractAddress(a).toLowerCase())))
     return cfg.from;
   return cfg.allowedFrom?.find((a) => recipients.includes(a.trim().toLowerCase())) ?? cfg.from;
 }
@@ -235,11 +236,13 @@ function otherOwnRecipient(
 ): string | undefined {
   const recipients = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
   const identities = [cfg.user, cfg.from, ...(cfg.allowedFrom ?? [])].map((a) =>
-    a.trim().toLowerCase()
+    extractAddress(a).toLowerCase()
   );
   if (!recipients.length || recipients.some((a) => identities.includes(a))) return undefined;
   const checked = deps.mail.listAccountsChecked?.();
-  if (!checked || checked.failed) return undefined;
+  if (!checked) return undefined;
+  if (checked.failed)
+    throw new Error("Cannot verify which address the original was written to; nothing was sent.");
   const own = checked.accounts
     .filter((account) => account.enabled)
     .flatMap((account) => account.addresses.map((a) => a.trim().toLowerCase()));

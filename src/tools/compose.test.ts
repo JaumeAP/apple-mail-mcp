@@ -108,6 +108,32 @@ describe("answering from the address the message was written to", () => {
     expect(d.mail.replyToMessage).not.toHaveBeenCalled();
   });
 
+  it("sends nothing when Mail's accounts cannot be read", async () => {
+    const d = setup();
+    d.mail.listAccountsChecked.mockReturnValue({ failed: true, accounts: [] });
+    expect((await runReply(d, args)).isError).toBe(true);
+    expect(d.smtpSend).not.toHaveBeenCalled();
+    expect(d.mail.replyToMessage).not.toHaveBeenCalled();
+  });
+
+  it("recognises a primary SMTP From that carries a display name", async () => {
+    const d = setup();
+    d.smtpConfig.mockReturnValue({
+      ...cfg,
+      user: "apikey",
+      from: "Me <me@example.com>",
+      allowedFrom: ["me@cinema.test"],
+    });
+    d.imapSource.mockResolvedValue({
+      raw: forwardedIn.replace("teammate@example.com", "me@example.com"),
+      subject: "s",
+      accountUser: "me@example.com",
+    });
+    await runReply(d, args);
+    expect(d.smtpSend.mock.calls[0]?.[0].from ?? "Me <me@example.com>").toBe("Me <me@example.com>");
+    expect(d.mail.replyToMessage).not.toHaveBeenCalled();
+  });
+
   it("replies over SMTP as that address when it is an allowed SMTP sender", async () => {
     const d = setup();
     d.smtpConfig.mockReturnValue({ ...cfg, allowedFrom: ["me@cinema.test"] });

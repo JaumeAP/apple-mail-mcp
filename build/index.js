@@ -67004,14 +67004,14 @@ function pickSenderAddress(input2, accounts) {
   };
 }
 function resolveNewSender(options, env = process.env) {
-  const { account, transport: transport2, threaded, automatic } = options;
+  const { account, threaded, automatic } = options;
   const fallback = env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT?.trim();
   if (account || threaded || !fallback) return { account };
   if (!automatic)
     return {
       error: `Nothing was sent. Ask the user which account this new message goes out from (list-accounts names them), then call again with that \`account\`. Only for a send no user asked for in this conversation (a scheduled or unattended task), pass automatic: true to send from "${fallback}".`
     };
-  return { account: transport2 === "smtp" ? void 0 : fallback };
+  return { account: fallback };
 }
 function senderGuardScript(safeAddress) {
   const check2 = safeAddress ? `
@@ -110552,6 +110552,7 @@ ${originalPlainText}`;
 
 // src/tools/compose.ts
 init_mimeParse();
+init_senderAccount();
 
 // src/tools/respond.ts
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -110793,18 +110794,20 @@ function requireScopedSmtpIdentity(deps, scope, cfg) {
 }
 function smtpSenderFor(original, cfg) {
   const recipients2 = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
-  if ([cfg.user, cfg.from].some((a) => recipients2.includes(a.trim().toLowerCase())))
+  if ([cfg.user, cfg.from].some((a) => recipients2.includes(extractAddress(a).toLowerCase())))
     return cfg.from;
   return cfg.allowedFrom?.find((a) => recipients2.includes(a.trim().toLowerCase())) ?? cfg.from;
 }
 function otherOwnRecipient(deps, original, cfg) {
   const recipients2 = [...original.to, ...original.cc].map((a) => a.trim().toLowerCase());
   const identities = [cfg.user, cfg.from, ...cfg.allowedFrom ?? []].map(
-    (a) => a.trim().toLowerCase()
+    (a) => extractAddress(a).toLowerCase()
   );
   if (!recipients2.length || recipients2.some((a) => identities.includes(a))) return void 0;
   const checked = deps.mail.listAccountsChecked?.();
-  if (!checked || checked.failed) return void 0;
+  if (!checked) return void 0;
+  if (checked.failed)
+    throw new Error("Cannot verify which address the original was written to; nothing was sent.");
   const own2 = checked.accounts.filter((account) => account.enabled).flatMap((account) => account.addresses.map((a) => a.trim().toLowerCase()));
   return recipients2.find((a) => own2.includes(a));
 }
