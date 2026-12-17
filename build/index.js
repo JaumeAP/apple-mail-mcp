@@ -110816,9 +110816,9 @@ function otherOwnRecipient(deps, original, cfg) {
   const own2 = checked.accounts.filter((account) => account.enabled).flatMap((account) => account.addresses.map((a) => a.trim().toLowerCase()));
   return recipients2.find((a) => own2.includes(a));
 }
-async function forwardComposeBody(deps, id, body, hasAttachments = false) {
+async function forwardComposeBody(deps, id, body, hasAttachments = false, fallback = null) {
   if (!body && !hasAttachments) return body;
-  const source = await readOriginalForForward(deps, id);
+  const source = await readOriginalForForward(deps, id) ?? fallback;
   return source ? buildForwardBody(source.original, requireForwardText(source.plainText), body) : body;
 }
 async function runCompose(deps, args) {
@@ -111026,7 +111026,7 @@ async function runCompose(deps, args) {
         scopedOriginal.original,
         requireForwardText(scopedOriginal.plainText),
         args.body
-      ) : await forwardComposeBody(deps, id, args.body, attachmentCount > 0);
+      ) : await forwardComposeBody(deps, id, args.body, attachmentCount > 0, smtpOriginal);
       const files = attachmentCount ? attachments : void 0;
       outcome = mutationScope ? deps.mail.forwardMessage(
         resolved.numericId,

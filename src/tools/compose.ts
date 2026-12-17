@@ -270,10 +270,12 @@ async function forwardComposeBody(
   deps: ComposeDeps,
   id: string,
   body: string | undefined,
-  hasAttachments = false
+  hasAttachments = false,
+  // The copy already read while choosing the transport, should the second read fail.
+  fallback: { original: OriginalHeaders; plainText: string | null } | null = null
 ): Promise<string | undefined> {
   if (!body && !hasAttachments) return body;
-  const source = await readOriginalForForward(deps, id);
+  const source = (await readOriginalForForward(deps, id)) ?? fallback;
   return source
     ? buildForwardBody(source.original, requireForwardText(source.plainText), body)
     : body;
@@ -525,7 +527,7 @@ async function runCompose(deps: ComposeDeps, args: ComposeArgs): Promise<ToolRes
               requireForwardText(scopedOriginal.plainText),
               args.body
             )
-          : await forwardComposeBody(deps, id, args.body, attachmentCount > 0);
+          : await forwardComposeBody(deps, id, args.body, attachmentCount > 0, smtpOriginal);
       const files = attachmentCount ? attachments : undefined;
       outcome = mutationScope
         ? deps.mail.forwardMessage(

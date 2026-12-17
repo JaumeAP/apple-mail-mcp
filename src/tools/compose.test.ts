@@ -649,6 +649,52 @@ describe("reply and forward transport routing", () => {
     expect(d.mail.forwardMessage).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["text/plain", false],
+    ["text/html", true],
+  ])("keeps the first read of a %s forward when the second fails", async (type, refused) => {
+    const d = fixture();
+    d.mail.listAccountsChecked.mockReturnValue({
+      failed: false,
+      accounts: [
+        {
+          name: "Other",
+          email: "other@own.example",
+          addresses: ["other@own.example"],
+          enabled: true,
+        },
+      ],
+    });
+    d.imapSource
+      .mockResolvedValueOnce({
+        raw: raw
+          .replace("text/plain", type)
+          .replace(
+            "To: me@example.com, alias@example.com, teammate@example.com",
+            "To: other@own.example"
+          ),
+        subject: "Project update",
+        accountUser: cfg.user,
+      })
+      .mockRejectedValueOnce(new Error("IMAP down"));
+    const result = await runForward(d, {
+      id,
+      to: ["colleague@example.com"],
+      body: "For review.",
+      send: true,
+    });
+    expect(result.isError === true).toBe(refused);
+    if (refused) expect(d.mail.forwardMessage).not.toHaveBeenCalled();
+    else
+      expect(d.mail.forwardMessage).toHaveBeenCalledWith(
+        "84",
+        ["colleague@example.com"],
+        expect.stringContaining("Forwarded message"),
+        true,
+        undefined
+      );
+  });
+
   it("refuses an HTML-only IMAP forward with a body when written to another own account", async () => {
     const d = fixture();
     d.mail.listAccountsChecked.mockReturnValue({
